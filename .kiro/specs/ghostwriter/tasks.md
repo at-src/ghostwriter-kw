@@ -66,20 +66,20 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     - **Property 6: Clipboard restore**
     - **Validates: Requirements 1.1–1.8, 6.1, 6.2, 6.3, 6.4**
 
-- [ ] 6. App assembly
-  - [ ] 6.1 Implement `app/engine_client.py`: `EngineClient` and `ensure_engine` with autostart and readiness polling
+- [x] 6. App assembly
+  - [x] 6.1 Implement `app/engine_client.py`: `EngineClient` and `ensure_engine` with autostart and readiness polling
     - _Requirements: 9.4, 9.5_
-  - [ ] 6.2 Implement `app/controller.py`: `DictationController` with both pipelines, the recording limits, the face and silence checks, empty-text handling, clip deletion and optional clip saving
+  - [x] 6.2 Implement `app/controller.py`: `DictationController` with both pipelines, the recording limits, the face and silence checks, empty-text handling, clip deletion and optional clip saving
     - _Requirements: 2.5, 2.6, 4.3, 4.4, 6.5, 13.1, 13.2, 13.3, 13.4_
-  - [ ] 6.3 Implement `app/overlay_win.py` (non-activating Tk overlay, states, thread-safe update queue) and `app/tray.py` (pystray menu that saves settings and calls `/config`)
+  - [x] 6.3 Implement `app/overlay_win.py` (non-activating Tk overlay, states, thread-safe update queue) and `app/tray.py` (pystray menu that saves settings and calls `/config`)
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 11.1, 11.2, 11.3_
-  - [ ] 6.4 Implement the `app` and `check` subcommands, with the framing check as a camera preview window
+  - [x] 6.4 Implement the `app` and `check` subcommands, with the framing check as a camera preview window
     - _Requirements: 8.1, 8.2, 8.3, 9.4_
-  - [ ] 6.5 Write the App tests
+  - [x] 6.5 Write the App tests
     - Controller with a fake camera, microphone, Engine client and inserter: silent success, voice success, face missing, silence, empty text, Engine not ready, cancel, limit stop, clips deleted, clips saved when enabled. `ensure_engine` with a fake process launcher: starts the Engine when nothing answers, waits for `ready`, and does not start a second one when an Engine already answers
     - **Validates: Requirements 2.5, 2.6, 4.3, 4.4, 6.5, 9.4, 9.5, 13.2, 13.3**
 
-- [ ] 7. Checkpoint: App with a fake Engine
+- [x] 7. Checkpoint: App with a fake Engine
   - Run the full suite, fix failures and run it again. Run `ghostwriter app` against `ghostwriter engine` with fake models and dictate into Notepad in both modes. Ask the user if questions arise.
 
 - [ ] 8. Real models and setup

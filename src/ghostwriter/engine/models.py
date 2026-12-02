@@ -104,7 +104,6 @@ class FlareLipReader:
         self.name = manifest["name"]
         needed = float(manifest.get("gpu_memory_gb", 0))
         try:
-            import torch
             from .flare import load
             self._model = load(model_dir, device)
         except Exception as e:
