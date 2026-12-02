@@ -21,22 +21,22 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     - **Property 8: Config round trip and rejection**
     - **Validates: Requirements 11.4, 11.5, 9.1**
 
-- [ ] 2. Engine service with fake models
-  - [ ] 2.1 Implement `engine/wire.py`: `encode_crops`, `decode_crops`, `encode_wav`, `decode_wav`, with the size and shape checks
+- [x] 2. Engine service with fake models
+  - [x] 2.1 Implement `engine/wire.py`: `encode_crops`, `decode_crops`, `encode_wav`, `decode_wav`, with the size and shape checks
     - _Requirements: 3.2, 4.2_
-  - [ ] 2.2 Implement `engine/models.py`: the `LipReader`, `SpeechRecogniser` and `Cleaner` protocols, `ModelLoadError`, and the three fakes
+  - [x] 2.2 Implement `engine/models.py`: the `LipReader`, `SpeechRecogniser` and `Cleaner` protocols, `ModelLoadError`, and the three fakes
     - _Requirements: 3.1, 3.4_
-  - [ ] 2.3 Implement `engine/cleanup.py`: `build_messages`, `parse_output`, `word_edit_ratio`, `apply_cleanup`
+  - [x] 2.3 Implement `engine/cleanup.py`: `build_messages`, `parse_output`, `word_edit_ratio`, `apply_cleanup`
     - _Requirements: 5.2, 5.3, 5.4, 5.5_
-  - [ ] 2.4 Implement `engine/server.py`: the four endpoints, the single worker queue, background model loading, the `/config` reload that unloads the old Lip_Reader first, and the refusal of non-loopback hosts
+  - [x] 2.4 Implement `engine/server.py`: the four endpoints, the single worker queue, background model loading, the `/config` reload that unloads the old Lip_Reader first, and the refusal of non-loopback hosts
     - _Requirements: 3.2, 3.3, 4.2, 5.2, 5.5, 9.1, 9.2, 9.3, 9.6_
-  - [ ] 2.5 Write the Engine tests
+  - [x] 2.5 Write the Engine tests
     - Endpoints through `TestClient` with fakes: health states, silent and voice requests, rejected payloads, queue order, `/config` switching models, cleanup on and off
     - **Property 5: Cleanup never makes things worse than the raw text**
     - **Property 7: Wire round trip**
     - **Validates: Requirements 3.2, 3.3, 4.2, 5.2, 5.4, 5.5, 9.1, 9.3, 9.6**
 
-- [ ] 3. Checkpoint: Engine with fakes
+- [x] 3. Checkpoint: Engine with fakes
   - Run the full suite, fix failures and run it again. Ask the user if questions arise.
 
 - [ ] 4. Vision: tracking, resampling and crops
