@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ghostwriter"
+version = "0.1.0"
+description = "Free, local dictation: mouth words silently or speak aloud, and the text is typed at your cursor."
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "numpy",
+    "opencv-python",
+    "mediapipe",
+    "pynput",
+    "pystray",
+    "pillow",
+    "sounddevice",
+    "soundfile",
+    "soxr",
+    "httpx",
+    "platformdirs",
+]
+
+[project.optional-dependencies]
+# torch: install the CUDA 12.8 build first, from https://download.pytorch.org/whl/cu128
+engine = [
+    "torch",
+    "transformers",
+    "accelerate",
+    "safetensors",
+    "einops",
+    "huggingface_hub",
+    "onnx-asr",
+    "onnxruntime",
+    "fastapi",
+    "uvicorn",
+]
+quantize = ["bitsandbytes"]
+dev = ["pytest", "hypothesis"]
+
+[project.scripts]
+ghostwriter = "ghostwriter.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ghostwriter = ["models.toml", "engine/flare/LICENSE.FLARE", "engine/flare/dict.wrd.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: needs a CUDA GPU and downloaded model files; skipped otherwise",
+]

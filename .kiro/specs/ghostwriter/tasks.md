@@ -6,18 +6,18 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
 
 ## Tasks
 
-- [ ] 1. Project skeleton and configuration
-  - [ ] 1.1 Create the package and environment
+- [x] 1. Project skeleton and configuration
+  - [x] 1.1 Create the package and environment
     - `pyproject.toml` for Python 3.12 with the `ghostwriter` console script. Base dependencies: `numpy`, `opencv-python`, `mediapipe`, `pynput`, `pystray`, `pillow`, `sounddevice`, `soundfile`, `soxr`, `httpx`, `platformdirs`. `engine` extra: `torch` (CUDA 12.8 index), `transformers`, `accelerate`, `safetensors`, `einops`, `huggingface_hub`, `onnx-asr`, `onnxruntime`, `fastapi`, `uvicorn`. `quantize` extra: `bitsandbytes`. Do not install `torchvision` or `torchaudio`: a mismatched `torchvision` breaks the `transformers` import. `dev` extra: `pytest`, `hypothesis`
     - Create `.venv`, install with `-e .[engine,dev]`, and check the install with `pip list` and an import of each top-level module
     - Layout as in `.kiro/steering/structure.md`. `tests/conftest.py` with the Hypothesis `fast` and `full` profiles and the `gpu` marker
     - _Requirements: 11.4_
-  - [ ] 1.2 Implement `config.py`: `Config`, `load_config`, `save_config`, `default_config_text`, `ConfigError`
+  - [x] 1.2 Implement `config.py`: `Config`, `load_config`, `save_config`, `default_config_text`, `ConfigError`
     - Defaults and validation as in design Component 1, including the loopback-only engine host
     - _Requirements: 11.4, 11.5, 9.1_
-  - [ ] 1.3 Implement `cli.py` with the `app`, `engine`, `setup`, `check` and `transcribe` subcommands as stubs, plus the exit codes
+  - [x] 1.3 Implement `cli.py` with the `app`, `engine`, `setup`, `check` and `transcribe` subcommands as stubs, plus the exit codes
     - _Requirements: 12.1_
-  - [ ] 1.4 Write the configuration tests
+  - [x] 1.4 Write the configuration tests
     - **Property 8: Config round trip and rejection**
     - **Validates: Requirements 11.4, 11.5, 9.1**
 
