@@ -39,14 +39,14 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
 - [x] 3. Checkpoint: Engine with fakes
   - Run the full suite, fix failures and run it again. Ask the user if questions arise.
 
-- [ ] 4. Vision: tracking, resampling and crops
-  - [ ] 4.1 Implement `vision/face.py` (`FaceTracker` on MediaPipe Tasks `FaceLandmarker`) and `vision/anchors.py` (`anchors`, `interpolate`)
+- [x] 4. Vision: tracking, resampling and crops
+  - [x] 4.1 Implement `vision/face.py` (`FaceTracker` on MediaPipe Tasks `FaceLandmarker`) and `vision/anchors.py` (`anchors`, `interpolate`)
     - _Requirements: 2.2_
-  - [ ] 4.2 Implement `vision/resample.py` (`resample_25fps`) and `vision/crops.py` (`CropParams`, `lip_crops`, `face_crops`)
+  - [x] 4.2 Implement `vision/resample.py` (`resample_25fps`) and `vision/crops.py` (`CropParams`, `lip_crops`, `face_crops`)
     - _Requirements: 2.3, 2.4_
-  - [ ] 4.3 Implement `vision/checks.py`: `face_brightness`, `face_size`, `yaw_estimate`, `framing_report`
+  - [x] 4.3 Implement `vision/checks.py`: `face_brightness`, `face_size`, `yaw_estimate`, `framing_report`
     - _Requirements: 2.5, 8.2, 8.3_
-  - [ ] 4.4 Write the vision tests
+  - [x] 4.4 Write the vision tests
     - Crops on synthetic frames with known anchors. Framing report on synthetic landmarks. The tracker on one small committed synthetic face image, skipped if the landmarker model file is absent
     - **Property 2: Resampling covers the recording at 25 fps**
     - **Property 3: Interpolation keeps known anchors**
