@@ -1,0 +1,74 @@
+# Every model Ghostwriter downloads, from fixed sources. Setup checks each file's size and SHA-256.
+
+# The FLARE lip-reading packages, in the Ghostwriter model repository.
+# Original weights: FLARE by Zhang et al., https://huggingface.co/Anony94/FLARE-checkpoints (CC BY-NC 4.0).
+[flare]
+repo = "krane5555/ghostwriter-flare"
+revision = "8cb212d9a0ba64fba1c721107b99cc17d2fcf05f"
+licence = "CC BY-NC 4.0 (non-commercial use only)"
+
+[[flare.file]]
+path = "flare-large/manifest.json"
+size = 842
+sha256 = "3aae898292652f5f9962bbd28173d8998db76264a6c979000c237852831298b5"
+
+[[flare.file]]
+path = "flare-large/encoder.safetensors"
+size = 686293816
+sha256 = "d21732f1f63a4cd118e3de31b2e6b42563e75cb92f3ec6e5a26711e68b190728"
+
+[[flare.file]]
+path = "flare-large/decoder.safetensors"
+size = 114976376
+sha256 = "4210821511027777e797fc2123da04b68d7df90975fa4fcd80fe753c8c83ab49"
+
+[[flare.file]]
+path = "flare-llm-large/manifest.json"
+size = 880
+sha256 = "eba9bff9af566b38fb48c30e6fcdbd12657dc8c1c6835a8caaa6160fa82d6cf5"
+
+[[flare.file]]
+path = "flare-llm-large/encoder.safetensors"
+size = 686293816
+sha256 = "d21732f1f63a4cd118e3de31b2e6b42563e75cb92f3ec6e5a26711e68b190728"
+
+[[flare.file]]
+path = "flare-llm-large/adapter.safetensors"
+size = 103630512
+sha256 = "264481ee9682ac4d437ae23be1828a59a52df8069076dc22fb5442ecc86abaf4"
+
+# Official repositories. Each file is checked against the SHA-256 Hugging Face publishes for it.
+[[repo]]
+name = "qwen2.5-7b"
+needed_by = "flare-llm-large"
+repo = "Qwen/Qwen2.5-7B"
+revision = "d149729398750b98c0af14eb82c78cfe92750796"
+licence = "Apache 2.0"
+dest = "Qwen2.5-7B"
+include = ["*.json", "*.safetensors", "merges.txt", "vocab.json"]
+
+[[repo]]
+name = "cleanup"
+needed_by = "cleanup"
+repo = "Qwen/Qwen3-4B-Instruct-2507"
+revision = "cdbee75f17c01a7cc42f958dc650907174af0554"
+licence = "Apache 2.0"
+dest = "Qwen3-4B-Instruct-2507"
+include = ["*.json", "*.safetensors", "merges.txt", "vocab.json"]
+
+[[repo]]
+name = "parakeet"
+needed_by = "voice"
+repo = "istupakov/parakeet-tdt-0.6b-v2-onnx"
+revision = "0bbb45a3365852604aef28b538a8f066f4ccaa85"
+licence = "CC BY 4.0"
+dest = "parakeet-tdt-0.6b-v2"
+include = ["config.json", "vocab.txt", "nemo128.onnx", "encoder-model.onnx", "encoder-model.onnx.data",
+           "decoder_joint-model.onnx"]
+
+[face]
+url = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+path = "face_landmarker.task"
+size = 3758596
+sha256 = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
+licence = "Apache 2.0"

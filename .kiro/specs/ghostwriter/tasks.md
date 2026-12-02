@@ -91,10 +91,10 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     - Setup against a local HTTP server: checksum match, mismatch deletes the file, resume after a cut. Default silent model with a faked free-memory value above and below the threshold. GPU tests (marker `gpu`): one fixture clip per mode through the real models
     - **Validates: Requirements 3.2, 4.2, 10.3, 10.4, 10.5, 10.7**
 
-- [ ] 9. Command-line transcription
-  - [ ] 9.1 Implement `transcribe` for video and audio files through the same vision functions and Engine client, with `--raw` and `--json`
+- [x] 9. Command-line transcription
+  - [x] 9.1 Implement `transcribe` for video and audio files through the same vision functions and Engine client, with `--raw` and `--json`
     - _Requirements: 12.1, 12.2, 12.3_
-  - [ ] 9.2 Write the transcribe tests with a fake Engine and small committed fixture files
+  - [x] 9.2 Write the transcribe tests with a fake Engine and small committed fixture files
     - **Validates: Requirements 12.1, 12.2, 12.3**
 
 - [ ] 10. Documentation
