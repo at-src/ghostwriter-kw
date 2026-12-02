@@ -53,14 +53,14 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     - **Property 4: One crop per frame**
     - **Validates: Requirements 2.2, 2.3, 2.4, 2.5, 8.2**
 
-- [ ] 5. Desktop input and output
-  - [ ] 5.1 Implement `app/ptt.py` (`Mode`, `PushToTalk`) and `app/hotkey_win.py` (pynput listener, key mapping, injected-event filter, Alt mask)
+- [x] 5. Desktop input and output
+  - [x] 5.1 Implement `app/ptt.py` (`Mode`, `PushToTalk`) and `app/hotkey_win.py` (pynput listener, key mapping, injected-event filter, Alt mask)
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8_
-  - [ ] 5.2 Implement `app/camera.py` (`Camera`, `FrameSample`, preview, idle release) and `app/mic.py` (`Microphone`)
+  - [x] 5.2 Implement `app/camera.py` (`Camera`, `FrameSample`, preview, idle release) and `app/mic.py` (`Microphone`)
     - _Requirements: 2.1, 4.1, 13.5_
-  - [ ] 5.3 Implement `app/paste_win.py`: `Clipboard`, `Win32Clipboard`, `insert_text`, `InsertOutcome`
+  - [x] 5.3 Implement `app/paste_win.py`: `Clipboard`, `Win32Clipboard`, `insert_text`, `InsertOutcome`
     - _Requirements: 6.1, 6.2, 6.3, 6.4_
-  - [ ] 5.4 Write the input and output tests
+  - [x] 5.4 Write the input and output tests
     - Key mapping and filtering with synthetic pynput events. `insert_text` with a fake clipboard, fake foreground and fake paste
     - **Property 1: Push-to-talk pairing**
     - **Property 6: Clipboard restore**
