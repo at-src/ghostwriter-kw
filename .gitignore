@@ -1,0 +1,20 @@
+# Third-party reference repositories
+research/
+
+# Environment and secrets
+.venv/
+.env
+.private/
+
+# Model weights
+models/
+
+# Local work
+scratch/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.hypothesis/

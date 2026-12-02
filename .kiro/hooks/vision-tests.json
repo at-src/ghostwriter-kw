@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run vision tests when crop code changes",
+      "description": "When a file in src/ghostwriter/vision/ is saved, run the vision unit and property tests.",
+      "trigger": "PostFileSave",
+      "matcher": "src[\\\\/]ghostwriter[\\\\/]vision[\\\\/].*\\.py$",
+      "action": {
+        "type": "command",
+        "command": "python .kiro/hooks/scripts/run_tests.py vision"
+      },
+      "timeout": 180,
+      "enabled": true
+    }
+  ]
+}
