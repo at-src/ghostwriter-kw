@@ -97,8 +97,8 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
   - [x] 9.2 Write the transcribe tests with a fake Engine and small committed fixture files
     - **Validates: Requirements 12.1, 12.2, 12.3**
 
-- [ ] 10. Documentation
-  - [ ] 10.1 Write `README.md`: what Ghostwriter does, requirements, install, setup, usage, settings, and a models table with each model's source and licence. Write `LICENSE` (MIT)
+- [x] 10. Documentation
+  - [x] 10.1 Write `README.md`: what Ghostwriter does, requirements, install, setup, usage, settings, and a models table with each model's source and licence. Write `LICENSE` (MIT)
     - _Requirements: 10.2_
 
 - [ ] 11. Checkpoint: full build

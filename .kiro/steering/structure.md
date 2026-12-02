@@ -16,11 +16,12 @@ ghostwriter/
 │   ├── cli.py              # subcommands: app, engine, setup, check, transcribe; exit codes
 │   ├── config.py           # Config, load_config, save_config, default config text
 │   ├── setup_cmd.py        # GPU report, downloads with resume and SHA-256 checks
+│   ├── transcribe.py       # the transcribe subcommand: files through the live pipeline
 │   ├── models.toml         # every downloadable model: URL, revision, size, SHA-256, licence
 │   ├── vision/
 │   │   ├── face.py         # FaceTracker (MediaPipe Tasks FaceLandmarker)
 │   │   ├── anchors.py      # eye, nose and mouth anchors; interpolation of missing frames
-│   │   ├── resample.py     # resampling to 25 fps by timestamp
+│   │   ├── resample.py     # FrameSample, resampling to 25 fps by timestamp
 │   │   ├── crops.py        # CropParams, lip_crops, face_crops
 │   │   └── checks.py       # brightness, face size, yaw, framing report
 │   ├── engine/
@@ -30,10 +31,11 @@ ghostwriter/
 │   │   ├── cleanup.py      # cleanup prompt, output parsing, edit-ratio guard
 │   │   └── flare/          # FLARE inference module (in place; vendored FLARE files under LICENSE.FLARE)
 │   └── app/
+│       ├── main.py         # run_app: assembles the app; run_check: the framing check window
 │       ├── controller.py   # DictationController: the silent and voice pipelines
 │       ├── ptt.py          # push-to-talk state machine
 │       ├── hotkey_win.py   # pynput listener for Windows
-│       ├── camera.py       # Camera, FrameSample, preview, idle release
+│       ├── camera.py       # Camera, preview, idle release
 │       ├── mic.py          # Microphone
 │       ├── paste_win.py    # clipboard paste and restore
 │       ├── overlay_win.py  # non-activating Tk overlay
