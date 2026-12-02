@@ -82,12 +82,12 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
 - [x] 7. Checkpoint: App with a fake Engine
   - Run the full suite, fix failures and run it again. Run `ghostwriter app` against `ghostwriter engine` with fake models and dictate into Notepad in both modes. Ask the user if questions arise.
 
-- [ ] 8. Real models and setup
-  - [ ] 8.1 Implement `ParakeetRecogniser` and `QwenCleaner` in `engine/models.py`, and `FlareLipReader` over `ghostwriter.engine.flare.load`
+- [x] 8. Real models and setup
+  - [x] 8.1 Implement `ParakeetRecogniser` and `QwenCleaner` in `engine/models.py`, and `FlareLipReader` over `ghostwriter.engine.flare.load`
     - _Requirements: 3.1, 3.2, 3.4, 4.2, 5.2_
-  - [ ] 8.2 Write `models.toml` with every download, its licence, size, pinned revision and SHA-256, and implement `setup_cmd.py`: GPU report, download list and confirmation, resumable download with checksum check, default config with the silent model chosen from GPU memory
+  - [x] 8.2 Write `models.toml` with every download, its licence, size, pinned revision and SHA-256, and implement `setup_cmd.py`: GPU report, download list and confirmation, resumable download with checksum check, default config with the silent model chosen from GPU memory
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7_
-  - [ ] 8.3 Write the setup tests and the GPU tests
+  - [x] 8.3 Write the setup tests and the GPU tests
     - Setup against a local HTTP server: checksum match, mismatch deletes the file, resume after a cut. Default silent model with a faked free-memory value above and below the threshold. GPU tests (marker `gpu`): one fixture clip per mode through the real models
     - **Validates: Requirements 3.2, 4.2, 10.3, 10.4, 10.5, 10.7**
 
@@ -101,7 +101,7 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
   - [x] 10.1 Write `README.md`: what Ghostwriter does, requirements, install, setup, usage, settings, and a models table with each model's source and licence. Write `LICENSE` (MIT)
     - _Requirements: 10.2_
 
-- [ ] 11. Checkpoint: full build
+- [x] 11. Checkpoint: full build
   - Run the full suite with `GHOSTWRITER_FULL_TESTS=1`, fix failures and run it again. Run the GPU tests where a GPU is present. Do the manual end-to-end check from the design's testing strategy. Ask the user if questions arise.
 
 ## Notes

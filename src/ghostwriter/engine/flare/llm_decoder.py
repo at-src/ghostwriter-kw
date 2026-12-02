@@ -70,7 +70,7 @@ class LlmDecoder(nn.Module):
         if dtype is None:
             dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
         self.dtype = dtype
-        kwargs = {"torch_dtype": dtype}
+        kwargs = {"dtype": dtype, "local_files_only": True}
         if quantize in ("4bit", "8bit"):
             from transformers import BitsAndBytesConfig
             q = (BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype)
@@ -78,7 +78,7 @@ class LlmDecoder(nn.Module):
             kwargs.update(quantization_config=q, device_map={"": device})
         else:
             kwargs.update(device_map={"": device})
-        self.tokenizer = AutoTokenizer.from_pretrained(base_model)
+        self.tokenizer = AutoTokenizer.from_pretrained(base_model, local_files_only=True)
         self.llm = AutoModelForCausalLM.from_pretrained(base_model, **kwargs).eval()
         apply_lora(self.llm, lora_pairs(lora_sd), merge=quantize is None)
         self.projection = make_projection(self.llm.config.hidden_size)

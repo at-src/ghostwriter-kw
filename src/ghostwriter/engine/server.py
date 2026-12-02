@@ -126,6 +126,14 @@ def create_app(cfg: Config, factory) -> FastAPI:
     async def on_worker(fn, *args):
         return await asyncio.get_running_loop().run_in_executor(engine.worker, fn, *args)
 
+    async def recognise(fn, *args):
+        try:
+            return await on_worker(fn, *args)
+        except Exception as e:
+            reason = "not enough GPU memory" if "out of memory" in str(e).lower() else type(e).__name__
+            log.warning("recognition failed: %s", reason)
+            raise HTTPException(500, f"recognition failed: {reason}")
+
     def require_ready(kind: str) -> None:
         if engine.state != "ready":
             raise HTTPException(503, f"engine is {engine.state}" + (f": {engine.error}" if engine.error else ""))
@@ -143,7 +151,7 @@ def create_app(cfg: Config, factory) -> FastAPI:
             lip, face = decode_crops(await request.body(), max_frames=int(25 * cfg.silent.max_seconds) + 25)
         except WireError as e:
             raise HTTPException(422, str(e))
-        return await on_worker(engine.run_silent, lip, face)
+        return await recognise(engine.run_silent, lip, face)
 
     @app.post("/transcribe/voice")
     async def transcribe_voice(request: Request) -> dict:
@@ -152,7 +160,7 @@ def create_app(cfg: Config, factory) -> FastAPI:
             samples = decode_wav(await request.body(), max_seconds=cfg.voice.max_seconds + 1)
         except WireError as e:
             raise HTTPException(422, str(e))
-        return await on_worker(engine.run_voice, samples)
+        return await recognise(engine.run_voice, samples)
 
     @app.post("/config")
     async def set_config(update: ConfigUpdate) -> dict:

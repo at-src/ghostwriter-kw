@@ -1,10 +1,16 @@
 """One interface per model role, with the real implementations and fakes for tests."""
 from __future__ import annotations
 
+import os
+
 from pathlib import Path
 from typing import Protocol
 
 import numpy as np
+
+# Models load only from the local models folder; the engine makes no network requests.
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
 
 class ModelLoadError(RuntimeError):
@@ -147,8 +153,8 @@ class QwenCleaner:
         if not torch.cuda.is_available():
             dtype, device = torch.float32, "cpu"
         try:
-            self._tok = AutoTokenizer.from_pretrained(model_path)
-            self._model = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=dtype,
+            self._tok = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
+            self._model = AutoModelForCausalLM.from_pretrained(model_path, dtype=dtype, local_files_only=True,
                                                                device_map={"": device}).eval()
         except Exception as e:
             if "out of memory" in str(e).lower():
