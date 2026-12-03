@@ -12,7 +12,7 @@ from typing import Callable
 W, H = 380, 64
 THUMB = 52
 BG, FG, DIM = "#1d1b20", "#ffffff", "#b9b4bf"
-COLOURS = {"listening": "#ff5473", "working": "#ffb840", "done": "#4dd98c", "message": "#ffb840",
+COLOURS = {"idle": "#4dd98c", "listening": "#ff5473", "working": "#ffb840", "done": "#4dd98c", "message": "#ffb840",
            "error": "#ff6b5e", "loading": "#b9b4bf"}
 GWL_EXSTYLE = -20
 WS_EX_NOACTIVATE = 0x08000000
@@ -43,6 +43,8 @@ class Overlay:
         self._photo = None
         self._hide_job = None
         self._recording = False
+        self._idle_on = False
+        self._idle_hint = ""
         self._place()
         self.win.withdraw()
         self._no_activate()
@@ -85,6 +87,11 @@ class Overlay:
     def hide(self) -> None:
         self._q.put(("hide", "", ""))
 
+    def idle(self, hint: str = "") -> None:
+        """Stay on screen while the app runs, as a small ready pill."""
+        self._idle_hint = hint or self._idle_hint
+        self._q.put(("idle", "Ghostwriter ready", self._idle_hint))
+
     # ---- Tk thread
 
     def _drain(self) -> None:
@@ -102,9 +109,14 @@ class Overlay:
             self.root.after_cancel(self._hide_job)
             self._hide_job = None
         if state == "hide":
-            self._recording = False
-            self.win.withdraw()
-            return
+            if self._idle_on:
+                state, title, detail = "idle", "Ghostwriter ready", self._idle_hint
+            else:
+                self._recording = False
+                self.win.withdraw()
+                return
+        if state == "idle":
+            self._idle_on = True
         self._recording = state == "listening"
         self.canvas.itemconfigure(self.dot, fill=COLOURS[state])
         self.canvas.itemconfigure(self.title, text=title)

@@ -85,7 +85,7 @@ class Tray:
             I("Camera", M(*cams)),
             I("Microphone", M(*mics)),
             M.SEPARATOR,
-            I("Check framing", lambda icon, item: self.on_check()),
+            I("Check framing", lambda icon, item: self.on_check(), default=True),
             I("Open settings file", self._open_settings),
             I("Quit", lambda icon, item: self.on_quit()),
         )

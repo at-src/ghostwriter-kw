@@ -114,7 +114,9 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
                 overlay.error(h.get("error") or "Engine error")
                 tray.notify(h.get("error") or "Engine error")
             else:
-                overlay.message("Ready")
+                names = {"right_ctrl": "right Ctrl", "right_alt": "right Alt", "left_alt": "left Alt",
+                         "right_shift": "right Shift"}
+                overlay.idle(f"Hold {names[cfg.hotkeys.silent]} to mouth, {names[cfg.hotkeys.voice]} to speak")
         except EngineUnavailable as e:
             overlay.error(str(e))
 
