@@ -10,7 +10,7 @@ import sys
 from typing import Callable
 
 H = 34
-W_IDLE, W_ACTIVE = 150, 300
+W_IDLE, W_ACTIVE, W_MAX = 150, 300, 640
 THUMB = 26
 KEY = "#ff00fe"                      # transparent colour: everything outside the rounded pill
 BG, FG, DIM = "#17161a", "#ffffff", "#a9a4b0"
@@ -48,7 +48,10 @@ class Overlay:
         self.win.configure(bg=bg)
         if transparent:
             self.win.attributes("-transparentcolor", KEY)
-        self.canvas = tk.Canvas(self.win, width=W_ACTIVE, height=H, bg=bg, highlightthickness=0)
+        import tkinter.font as tkfont
+        self._fonts = {False: tkfont.Font(root=root, family=FONT[0], size=FONT[1]),
+                       True: tkfont.Font(root=root, family=FONT_BOLD[0], size=FONT_BOLD[1])}
+        self.canvas = tk.Canvas(self.win, width=W_MAX, height=H, bg=bg, highlightthickness=0)
         self.canvas.pack()
         self.canvas.bind("<Enter>", lambda e: self._hover(True))
         self.canvas.bind("<Leave>", lambda e: self._hover(False))
@@ -77,11 +80,18 @@ class Overlay:
         _pill(c, self._w, H, fill=BG)
         c.create_oval(13, H // 2 - 4, 21, H // 2 + 4, fill=COLOURS[state], outline="")
         text = label if label is not None else (f"{title} · {detail}" if detail else title)
-        right = self._w - (THUMB + 14 if self._photo is not None else 14)
-        max_chars = max(8, (right - 30) // 6)
-        if len(text) > max_chars:
-            text = text[: max_chars - 1] + "…"
-        c.create_text(30, H // 2, anchor="w", fill=FG, font=FONT_BOLD if state != "idle" else FONT, text=text)
+        font = self._fonts[state != "idle"]
+        extra = THUMB + 12 if self._photo is not None else 0
+        if state != "idle" or self._hovering:
+            # Size the pill to the text, within W_ACTIVE and W_MAX; only text wider than W_MAX is shortened.
+            self._w = min(W_MAX, max(W_ACTIVE, 30 + font.measure(text) + 18 + extra))
+            limit = self._w - 30 - 18 - extra
+            while text and font.measure(text) > limit:
+                text = text[:-2] + "…"
+            c.delete("all")
+            _pill(c, self._w, H, fill=BG)
+            c.create_oval(13, H // 2 - 4, 21, H // 2 + 4, fill=COLOURS[state], outline="")
+        c.create_text(30, H // 2, anchor="w", fill=FG, font=font, text=text)
         if self._photo is not None:
             c.create_image(self._w - THUMB // 2 - 6, H // 2, image=self._photo)
         self._place()
@@ -91,7 +101,7 @@ class Overlay:
         self._hovering = on
         if self._state[0] != "idle":
             return
-        self._w = W_ACTIVE if on else W_IDLE
+        self._w = W_IDLE
         self._draw(self._idle_hint if on and self._idle_hint else None)
 
     def _no_activate(self) -> None:
