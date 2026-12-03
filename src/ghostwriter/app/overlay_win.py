@@ -50,6 +50,9 @@ class Overlay:
             self.win.attributes("-transparentcolor", KEY)
         self.canvas = tk.Canvas(self.win, width=W_ACTIVE, height=H, bg=bg, highlightthickness=0)
         self.canvas.pack()
+        self.canvas.bind("<Enter>", lambda e: self._hover(True))
+        self.canvas.bind("<Leave>", lambda e: self._hover(False))
+        self._hovering = False
         self._w = W_IDLE
         self._photo = None
         self._hide_job = None
@@ -82,6 +85,14 @@ class Overlay:
         if self._photo is not None:
             c.create_image(self._w - THUMB // 2 - 6, H // 2, image=self._photo)
         self._place()
+
+    def _hover(self, on: bool) -> None:
+        """Hovering over the idle pill widens it and shows the controls."""
+        self._hovering = on
+        if self._state[0] != "idle":
+            return
+        self._w = W_ACTIVE if on else W_IDLE
+        self._draw(self._idle_hint if on and self._idle_hint else None)
 
     def _no_activate(self) -> None:
         if sys.platform != "win32":
@@ -159,6 +170,9 @@ class Overlay:
     def _update_live(self) -> None:
         st = self.status()
         if st is None:
+            return
+        if st == "starting":
+            self._draw("Starting camera…")
             return
         mouth, face_found, too_dark = st
         label = None

@@ -174,5 +174,5 @@ class DictationController:
             return None
         p = self.camera.latest_preview()
         if p is None:
-            return None, False, False
+            return "starting"
         return p.mouth_bgr, p.face_found, p.face_found and p.brightness < self.cfg.silent.brightness_min
