@@ -80,11 +80,17 @@ def link_base_model(models_dir: Path, base_dir: Path) -> None:
 
 VOICE_MODELS = [
     ("nemo-parakeet-tdt-0.6b-v2", "Parakeet v2", "lang: en · fast and very accurate"),
-    ("nemo-parakeet-tdt-0.6b-v3", "Parakeet v3", "25 European languages, detected automatically"),
-    ("nemo-canary-1b-v2", "Canary 1B v2", "25 European languages"),
-    ("onnx-community/whisper-large-v3-turbo", "Whisper large-v3 turbo", "about 100 languages"),
-    ("whisper-base", "Whisper base", "about 100 languages · small and fast"),
-    ("other", "Another model", "type its name; full list: " + "https://github.com/istupakov/onnx-asr#supported-model-names"),
+    ("nemo-parakeet-tdt-0.6b-v3", "Parakeet v3", "lang: 25 EU languages, detected automatically"),
+    ("nemo-canary-1b-v2", "Canary 1B v2", "lang: 25 EU languages"),
+    ("onnx-community/whisper-large-v3-turbo", "Whisper large-v3 turbo", "lang: about 100"),
+    ("whisper-base", "Whisper base", "lang: about 100 · small and fast"),
+    ("other", "Another model", "type its name"),
+]
+LANGUAGE_LISTS = [
+    "Parakeet v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
+    "Canary:      https://huggingface.co/nvidia/canary-1b-v2",
+    "Whisper:     https://github.com/openai/whisper#available-models-and-languages",
+    "All models:  https://github.com/istupakov/onnx-asr#supported-model-names",
 ]
 TAKES_LANGUAGE = ("whisper", "canary")
 LANGUAGES = {"english": "en", "german": "de", "french": "fr", "spanish": "es", "italian": "it",
@@ -215,6 +221,10 @@ def run_setup(args, out=print, ask=input, arrows: bool | None = None) -> int:
         if voice_model is None and interactive:
             default = next((i for i, m in enumerate(VOICE_MODELS) if m[0] == cfg.voice.model), 0)
             voice_model = q.choose("Choose the voice model", VOICE_MODELS, default)
+            if voice_model == "other" or any(k in voice_model for k in TAKES_LANGUAGE):
+                out("Full language lists:")
+                for line in LANGUAGE_LISTS:
+                    out(f"  {line}")
             if voice_model == "other":
                 voice_model = q.text("Model name: ") or DEFAULT_VOICE_MODEL
         voice_model = voice_model or cfg.voice.model
