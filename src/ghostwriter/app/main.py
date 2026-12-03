@@ -128,9 +128,16 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
         camera.index = 0 if new_cfg.silent.camera == "auto" else int(new_cfg.silent.camera)
         mic.device = None if new_cfg.voice.microphone == "default" else new_cfg.voice.microphone
 
-    tray = Tray(cfg, config_path, engine, quit_app,
-                lambda: threading.Thread(target=run_check, args=(controller.cfg, camera), daemon=True).start(),
-                on_change, list_cameras(), list_microphones())
+    def open_check() -> None:
+        # The framing check runs as its own process: OpenCV windows need their own main thread.
+        import subprocess
+        import sys
+
+        camera.close()
+        args = [sys.executable, "-m", "ghostwriter"] + (["--config", str(config_path)] if config_path else []) + ["check"]
+        subprocess.Popen(args, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+    tray = Tray(cfg, config_path, engine, quit_app, open_check, on_change, list_cameras(), list_microphones())
     tray.start()
     listener.start()
     threading.Thread(target=start_engine, daemon=True).start()

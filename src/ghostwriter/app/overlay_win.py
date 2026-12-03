@@ -1,4 +1,4 @@
-"""A small always-on-top pill above the taskbar that shows the dictation state and never takes focus.
+"""A slim always-on-top pill above the taskbar that shows the dictation state and never takes focus.
 
 Tk runs on the main thread. Other threads call the public methods, which only put a message
 on a queue; the Tk loop drains it every 30 ms.
@@ -9,16 +9,27 @@ import queue
 import sys
 from typing import Callable
 
-W, H = 380, 64
-THUMB = 52
-BG, FG, DIM = "#1d1b20", "#ffffff", "#b9b4bf"
-COLOURS = {"idle": "#4dd98c", "listening": "#ff5473", "working": "#ffb840", "done": "#4dd98c", "message": "#ffb840",
-           "error": "#ff6b5e", "loading": "#b9b4bf"}
+H = 34
+W_IDLE, W_ACTIVE = 150, 300
+THUMB = 26
+KEY = "#ff00fe"                      # transparent colour: everything outside the rounded pill
+BG, FG, DIM = "#17161a", "#ffffff", "#a9a4b0"
+COLOURS = {"idle": "#4dd98c", "listening": "#ff5473", "working": "#ffb840", "done": "#4dd98c",
+           "message": "#ffb840", "error": "#ff6b5e", "loading": "#a9a4b0"}
+FONT = ("Segoe UI", 9) if sys.platform == "win32" else ("sans", 9)
+FONT_BOLD = ("Segoe UI Semibold", 9) if sys.platform == "win32" else ("sans", 9, "bold")
 GWL_EXSTYLE = -20
 WS_EX_NOACTIVATE = 0x08000000
 WS_EX_TOOLWINDOW = 0x00000080
 WS_EX_TOPMOST = 0x00000008
 HIDE_AFTER_MS = 2000
+
+
+def _pill(c, w: int, h: int, **kw):
+    r = h // 2
+    c.create_oval(0, 0, h, h, outline="", **kw)
+    c.create_oval(w - h, 0, w, h, outline="", **kw)
+    c.create_rectangle(r, 0, w - r, h, outline="", **kw)
 
 
 class Overlay:
@@ -32,27 +43,45 @@ class Overlay:
         self.win = tk.Toplevel(root)
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
-        self.win.configure(bg=BG)
-        self.canvas = tk.Canvas(self.win, width=W, height=H, bg=BG, highlightthickness=0)
+        transparent = sys.platform == "win32"
+        bg = KEY if transparent else BG
+        self.win.configure(bg=bg)
+        if transparent:
+            self.win.attributes("-transparentcolor", KEY)
+        self.canvas = tk.Canvas(self.win, width=W_ACTIVE, height=H, bg=bg, highlightthickness=0)
         self.canvas.pack()
-        self.dot = self.canvas.create_oval(16, H // 2 - 7, 30, H // 2 + 7, fill=DIM, outline="")
-        self.title = self.canvas.create_text(42, 22, anchor="w", fill=FG, font=("Segoe UI", 11, "bold"), text="")
-        self.detail = self.canvas.create_text(42, 44, anchor="w", fill=DIM, font=("Segoe UI", 9), text="",
-                                              width=W - 42 - THUMB - 16)
-        self.thumb = self.canvas.create_image(W - THUMB // 2 - 8, H // 2)
+        self._w = W_IDLE
         self._photo = None
         self._hide_job = None
         self._recording = False
         self._idle_on = False
         self._idle_hint = ""
-        self._place()
+        self._state = ("idle", "", "")
+        self._draw()
         self.win.withdraw()
         self._no_activate()
         self.root.after(30, self._drain)
 
     def _place(self) -> None:
         sw, sh = self.win.winfo_screenwidth(), self.win.winfo_screenheight()
-        self.win.geometry(f"{W}x{H}+{(sw - W) // 2}+{sh - H - 90}")
+        self.canvas.configure(width=self._w)
+        self.win.geometry(f"{self._w}x{H}+{(sw - self._w) // 2}+{sh - H - 70}")
+
+    def _draw(self, label: str | None = None) -> None:
+        state, title, detail = self._state
+        c = self.canvas
+        c.delete("all")
+        _pill(c, self._w, H, fill=BG)
+        c.create_oval(13, H // 2 - 4, 21, H // 2 + 4, fill=COLOURS[state], outline="")
+        text = label if label is not None else (f"{title} · {detail}" if detail else title)
+        right = self._w - (THUMB + 14 if self._photo is not None else 14)
+        max_chars = max(8, (right - 30) // 6)
+        if len(text) > max_chars:
+            text = text[: max_chars - 1] + "…"
+        c.create_text(30, H // 2, anchor="w", fill=FG, font=FONT_BOLD if state != "idle" else FONT, text=text)
+        if self._photo is not None:
+            c.create_image(self._w - THUMB // 2 - 6, H // 2, image=self._photo)
+        self._place()
 
     def _no_activate(self) -> None:
         if sys.platform != "win32":
@@ -70,19 +99,19 @@ class Overlay:
         self._q.put(("loading", text, ""))
 
     def listening(self, mode) -> None:
-        self._q.put(("listening", "Silent" if mode.value == "silent" else "Voice", "Release the key to finish"))
+        self._q.put(("listening", "Mouth your words" if mode.value == "silent" else "Listening", ""))
 
     def working(self) -> None:
         self._q.put(("working", "Transcribing", ""))
 
     def done(self, text: str) -> None:
-        self._q.put(("done", "Done", text[:120]))
+        self._q.put(("done", text[:200], ""))
 
     def message(self, text: str) -> None:
         self._q.put(("message", text, ""))
 
     def error(self, text: str) -> None:
-        self._q.put(("error", "Error", text[:120]))
+        self._q.put(("error", text[:200], ""))
 
     def hide(self) -> None:
         self._q.put(("hide", "", ""))
@@ -90,7 +119,7 @@ class Overlay:
     def idle(self, hint: str = "") -> None:
         """Stay on screen while the app runs, as a small ready pill."""
         self._idle_hint = hint or self._idle_hint
-        self._q.put(("idle", "Ghostwriter ready", self._idle_hint))
+        self._q.put(("idle", "Ghostwriter", ""))
 
     # ---- Tk thread
 
@@ -109,21 +138,19 @@ class Overlay:
             self.root.after_cancel(self._hide_job)
             self._hide_job = None
         if state == "hide":
-            if self._idle_on:
-                state, title, detail = "idle", "Ghostwriter ready", self._idle_hint
-            else:
+            if not self._idle_on:
                 self._recording = False
                 self.win.withdraw()
                 return
+            state, title, detail = "idle", "Ghostwriter", ""
         if state == "idle":
             self._idle_on = True
         self._recording = state == "listening"
-        self.canvas.itemconfigure(self.dot, fill=COLOURS[state])
-        self.canvas.itemconfigure(self.title, text=title)
-        self.canvas.itemconfigure(self.detail, text=detail)
         if not self._recording:
-            self.canvas.itemconfigure(self.thumb, image="")
             self._photo = None
+        self._w = W_IDLE if state == "idle" else W_ACTIVE
+        self._state = (state, title, detail)
+        self._draw()
         self.win.deiconify()
         self.win.lift()
         if state in ("done", "message", "error"):
@@ -134,14 +161,12 @@ class Overlay:
         if st is None:
             return
         mouth, face_found, too_dark = st
-        note = "Release the key to finish"
+        label = None
         if not face_found:
-            note = "No face"
+            label = "No face"
         elif too_dark:
-            note = "Too dark"
-        self.canvas.itemconfigure(self.detail, text=note)
+            label = "Too dark"
         if mouth is not None:
             from PIL import Image, ImageTk
-            img = Image.fromarray(mouth[:, :, ::-1]).resize((THUMB, THUMB))
-            self._photo = ImageTk.PhotoImage(img)
-            self.canvas.itemconfigure(self.thumb, image=self._photo)
+            self._photo = ImageTk.PhotoImage(Image.fromarray(mouth[:, :, ::-1]).resize((THUMB, THUMB)))
+        self._draw(label)
