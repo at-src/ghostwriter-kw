@@ -222,3 +222,10 @@ def test_engine_client_against_the_engine():
     finally:
         server.should_exit = True
         t.join(timeout=5)
+
+
+def test_mode_that_is_off_does_not_record():
+    """Validates Requirement 4.6."""
+    c, inserted, overlay = make(cfg=from_dict({"silent": {"enabled": False}}))
+    assert c.on_start(Mode.SILENT) is False and overlay.events[-1] == ("message", MESSAGES["off_silent"])
+    assert c.on_start(Mode.VOICE) is True

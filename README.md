@@ -35,7 +35,9 @@ py -3.12 -m venv .venv
 
 Setup reports your GPU, chooses the silent model that fits it, lists every download with its size and licence, and asks before downloading. Each file is checked against its published SHA-256. An interrupted download resumes the next time you run setup.
 
-Options: `--silent-model flare-large` or `--silent-model flare-llm-large` to choose the model yourself, `--no-cleanup` to skip the cleanup model, and `--yes` to download without asking.
+Options: `--modes both|silent|voice` to set up only one mode, `--silent-model flare-large` or `--silent-model flare-llm-large` to choose the lip-reading model yourself, `--voice-model NAME` to use any [onnx-asr](https://github.com/istupakov/onnx-asr) model, `--language CODE` for voice models that take a language (Whisper, Canary), `--no-cleanup` to skip the cleanup model, and `--yes` to download without asking. Without `--yes`, a first run asks these questions on a short start screen.
+
+Voice models you can pick include `nemo-parakeet-tdt-0.6b-v2` (English, the default), `nemo-parakeet-tdt-0.6b-v3` (25 European languages), `nemo-canary-1b-v2`, `onnx-community/whisper-large-v3-turbo` and `whisper-base`.
 
 ## Use
 
@@ -85,7 +87,8 @@ Settings live in `%LOCALAPPDATA%\Ghostwriter\config.toml`, written by setup with
 |---|---|---|---|
 | Silent mode (best) | FLARE-LLM Large: FLARE visual encoder with a Qwen2.5-7B decoder | [krane5555/ghostwriter-flare](https://huggingface.co/krane5555/ghostwriter-flare) and [Qwen/Qwen2.5-7B](https://huggingface.co/Qwen/Qwen2.5-7B) | CC BY-NC 4.0; Qwen: Apache 2.0 |
 | Silent mode (lighter) | FLARE Large: FLARE visual encoder with its own decoder | [krane5555/ghostwriter-flare](https://huggingface.co/krane5555/ghostwriter-flare) | CC BY-NC 4.0 |
-| Voice mode | NVIDIA Parakeet TDT 0.6B v2 (ONNX) | [istupakov/parakeet-tdt-0.6b-v2-onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx) | CC BY 4.0 |
+| Voice mode (default) | NVIDIA Parakeet TDT 0.6B v2 (ONNX) | [istupakov/parakeet-tdt-0.6b-v2-onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx) | CC BY 4.0 |
+| Voice mode (optional) | Any model [onnx-asr](https://github.com/istupakov/onnx-asr) supports | That model's own repository | That model's own |
 | Cleanup | Qwen3-4B-Instruct-2507 | [Qwen/Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) | Apache 2.0 |
 | Face landmarks | MediaPipe Face Landmarker | [Google MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) | Apache 2.0 |
 

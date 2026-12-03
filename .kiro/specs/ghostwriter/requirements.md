@@ -24,7 +24,7 @@ Out of scope for version 1: calibration to the user's face (the user mouthing pr
 - **Lip_Reader**: The silent-mode recogniser. One of two FLARE models chosen by the user:
   - **FLARE_LLM_Large**: the FLARE Large visual encoder with a Qwen2.5-7B decoder.
   - **FLARE_Large**: the same encoder with FLARE's own small Transformer decoder.
-- **Speech_Recogniser**: The voice-mode recogniser, NVIDIA Parakeet TDT 0.6B v2, run through `onnx-asr`.
+- **Speech_Recogniser**: The voice-mode recogniser: any model `onnx-asr` supports, NVIDIA Parakeet TDT 0.6B v2 by default.
 - **Cleaner**: The optional LLM pass that fixes small errors in a transcript.
 - **Model_Package**: A folder under the models directory holding one model's weights and a `manifest.json` that describes its files, checksums, licence and preprocessing parameters.
 - **Overlay**: A small always-on-top window that shows the state of the current dictation and never takes focus.
@@ -81,6 +81,8 @@ Out of scope for version 1: calibration to the user's face (the user mouthing pr
 2. WHEN a voice recording stops, THE App SHALL send the audio to the Engine, and THE Engine SHALL return the Speech_Recogniser's transcript of the whole Dictation.
 3. WHEN a voice recording reaches 120 seconds, THE App SHALL stop it and send it for recognition as if the hotkey had been released.
 4. IF a voice recording contains no audio above the silence threshold, THEN THE App SHALL discard it and show the message "No speech heard" in the Overlay.
+5. THE App SHALL let the user choose the Speech_Recogniser by its `onnx-asr` model name, and a language code for models that take one, in the setup start screen and the configuration file.
+6. WHERE the user has turned silent mode or voice mode off, THE Engine SHALL NOT load that mode's models, and WHEN that mode's hotkey is pressed, THE App SHALL show "Silent mode is off" or "Voice mode is off" and SHALL NOT record.
 
 ### Requirement 5: Transcript cleanup
 
@@ -154,6 +156,7 @@ Out of scope for version 1: calibration to the user's face (the user mouthing pr
 5. WHEN a download is interrupted, THE setup command SHALL resume it on the next run.
 6. THE setup command SHALL write a default configuration file if none exists.
 7. WHEN setup writes a new configuration file and the user has not chosen a silent model with `--silent-model`, THE setup command SHALL set the silent model to FLARE_LLM_Large if the GPU's free memory covers it (plus the Cleaner when cleanup is on), and to FLARE_Large otherwise, and SHALL report the choice.
+8. WHEN setup runs without `--yes` and no configuration file exists, THE setup command SHALL show a start screen that asks which modes to set up (both, silent only or voice only), which silent model and which voice model to use, and the language for voice models that take one, and SHALL download only the models for the chosen modes.
 
 ### Requirement 11: Tray icon and settings
 

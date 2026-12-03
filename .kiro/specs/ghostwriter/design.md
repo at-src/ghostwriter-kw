@@ -35,7 +35,7 @@ The FLARE inference code is already in the repository at `src/ghostwriter/engine
 ┌───────────────────────────────────────▼──────── Engine (ghostwriter engine) ──┐
 │  FastAPI app ── one worker queue                                              │
 │     ├─ LipReader:        FlareLipReader (FLARE_LLM_Large or FLARE_Large)      │
-│     ├─ SpeechRecogniser: ParakeetRecogniser (onnx-asr, CPU by default)        │
+│     ├─ SpeechRecogniser: OnnxAsrRecogniser (any onnx-asr model, CPU)        │
 │     └─ Cleaner:          QwenCleaner (Qwen3-4B-Instruct-2507) + guard         │
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -75,6 +75,9 @@ face_missing_limit = 0.2     # share of frames without a face that discards the 
 brightness_min = 60          # mean 0-255 grey level of the face region
 
 [voice]
+enabled = true
+model = "nemo-parakeet-tdt-0.6b-v2"   # any onnx-asr model name
+language = ""                # for Whisper and Canary; empty: the model decides
 microphone = "default"
 max_seconds = 120
 silence_rms = 0.01
@@ -244,7 +247,8 @@ class Cleaner(Protocol):
 Implementations:
 
 - `FlareLipReader(model_dir: Path, device: str)` calls `ghostwriter.engine.flare.load(model_dir, device)`, which is already in the repository. The object it returns has `.transcribe(lip: np.ndarray, face: np.ndarray | None) -> str` and `.preprocess: dict`. `FlareLipReader` adds nothing beyond loading, a CUDA out-of-memory check that becomes `ModelLoadError(model, needed_gb, free_gb)` (Requirement 3.4), and `close()`, which frees GPU memory.
-- `ParakeetRecogniser(model_dir: Path, providers: list[str])` wraps `onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v2", path=model_dir, providers=providers)`. It runs on the CPU by default, which avoids pairing a CUDA build of onnxruntime with the installed CUDA.
+- `OnnxAsrRecogniser(model_dir: Path, model: str, language: str)` wraps `onnx_asr.load_model(model, path=model_dir, providers=["CPUExecutionProvider"])`, so any model `onnx-asr` supports works, and passes `language` to `recognize` when it is set (Whisper and Canary). It runs on the CPU by default, which avoids pairing a CUDA build of onnxruntime with the installed CUDA. `config.speech_dir(models_dir, model)` gives the model's folder: `parakeet-tdt-0.6b-v2/` for the default, `asr/<model>/` for others.
+- `[silent] enabled` and `[voice] enabled` turn a mode off: the Engine then loads none of its models and the controller answers its hotkey with "Silent mode is off" or "Voice mode is off" (Requirement 4.6). At least one mode stays on.
 - `QwenCleaner(model_id: str, models_dir: Path, device: str)` loads the model with `transformers` in bf16 when the GPU supports it, otherwise fp16. It uses the model's chat template and greedy decoding with `max_new_tokens = 2 × input tokens + 16`.
 - `FakeLipReader`, `FakeSpeechRecogniser` and `FakeCleaner` return configured strings, for tests and for running before the model package exists.
 
@@ -328,7 +332,8 @@ def insert_text(text: str, target_hwnd: int, clipboard: Clipboard, foreground: C
 | FLARE Large, FLARE-LLM Large | `krane5555/ghostwriter-flare` (the Ghostwriter model repository) | `8cb212d9a0ba64fba1c721107b99cc17d2fcf05f` | CC BY-NC 4.0 |
 | Qwen2.5-7B (FLARE-LLM base) | `Qwen/Qwen2.5-7B` (official) | `d149729398750b98c0af14eb82c78cfe92750796` | Apache 2.0 |
 | Qwen3-4B-Instruct-2507 (cleanup) | `Qwen/Qwen3-4B-Instruct-2507` (official) | `cdbee75f17c01a7cc42f958dc650907174af0554` | Apache 2.0 |
-| Parakeet TDT 0.6B v2 (ONNX) | `istupakov/parakeet-tdt-0.6b-v2-onnx` | `0bbb45a3365852604aef28b538a8f066f4ccaa85` | CC BY 4.0 |
+| Parakeet TDT 0.6B v2 (ONNX), the default voice model | `istupakov/parakeet-tdt-0.6b-v2-onnx` | `0bbb45a3365852604aef28b538a8f066f4ccaa85` | CC BY 4.0 |
+| Any other voice model | its own repository, fetched by `onnx-asr` during setup | the repository's current files | the model's own |
 | `face_landmarker.task` | `https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task` | fixed URL | Apache 2.0 |
 
 - Files in the Ghostwriter model repository, at that revision:
@@ -345,7 +350,7 @@ def insert_text(text: str, target_hwnd: int, clipboard: Clipboard, foreground: C
 - `face_landmarker.task` is 3758596 bytes with SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`.
 - For the official Qwen and Parakeet repositories, `models.toml` lists the repository and revision, and setup checks each downloaded file against the SHA-256 that Hugging Face publishes for that file at that revision.
 - The two FLARE packages share the same encoder file. Setup downloads it once and copies it into the second package when both are chosen.
-- `ghostwriter setup [--silent-model ...] [--no-cleanup] [--yes]` does the following in order:
+- `ghostwriter setup [--modes both|silent|voice] [--silent-model ...] [--voice-model NAME] [--language CODE] [--no-cleanup] [--yes]`. Without `--yes` and without an existing settings file, setup first shows a start screen: which modes, which silent model (the one that fits the GPU is preselected), which voice model (a short list of `onnx-asr` models; any other name is accepted) and, for models that take one, the language (Requirement 10.8). It then does the following in order:
   1. Reports the GPU through `torch.cuda` and which silent models fit, comparing free memory with `gpu_memory_gb` plus the cleaner's need.
   2. Prints the download list with sizes and licences, then asks for confirmation.
   3. Downloads each item to a `.part` file with HTTP range resume, checks its SHA-256, and moves it into place (Requirement 10.3–10.5). Hugging Face items are fetched with `huggingface_hub.hf_hub_download` at the pinned revision and checked the same way. After Qwen2.5-7B is in place, setup writes its local folder into the installed `flare-llm-large/manifest.json` as `base_model_path`.

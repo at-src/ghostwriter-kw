@@ -106,3 +106,27 @@ def test_setup_writes_config_with_the_chosen_model(tmp_path, monkeypatch):
     assert any("does not fit" in line for line in lines)
     args.yes = False
     assert setup_cmd.run_setup(args, out=lines.append, ask=lambda q: "n") == 1
+
+
+def test_modes_and_voice_models_in_the_plan():
+    """Validates Requirements 10.8 and 4.5."""
+    assert plan(None, False, "nemo-parakeet-tdt-0.6b-v2") == ([], ["parakeet"])
+    assert plan("flare-large", False, None) == (["flare-large"], [])
+    assert plan(None, False, "nemo-canary-1b-v2") == ([], [])        # fetched by onnx-asr instead
+
+
+def test_start_screen_choices(tmp_path, monkeypatch):
+    """Validates Requirement 10.8: the user picks the modes, the voice model and the language."""
+    monkeypatch.setattr(setup_cmd, "gpu_report", lambda: (None, 0.0))
+    monkeypatch.setattr(setup_cmd, "repo_downloads", lambda r, d: [])
+    monkeypatch.setattr(setup_cmd, "fetch", lambda item, client: None)
+    fetched = []
+    monkeypatch.setattr(setup_cmd, "download_voice_model", lambda m, d: fetched.append((m, d.name)))
+    answers = iter(["3", "3", "de", "y"])          # voice only, Canary, German, download
+    cfg = tmp_path / "config.toml"
+    args = type("A", (), {"config": cfg, "silent_model": None, "no_cleanup": True, "yes": False})()
+    assert setup_cmd.run_setup(args, out=lambda s: None, ask=lambda q: next(answers)) == 0
+    from ghostwriter.config import load_config
+    c = load_config(cfg)
+    assert (c.silent.enabled, c.voice.enabled, c.voice.model, c.voice.language) == (False, True, "nemo-canary-1b-v2", "de")
+    assert fetched == [("nemo-canary-1b-v2", "nemo-canary-1b-v2")]

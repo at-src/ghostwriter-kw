@@ -11,7 +11,7 @@ from typing import Callable
 
 import httpx
 
-from .config import Config, default_config_text, default_path, load_config
+from .config import DEFAULT_VOICE_MODEL, Config, default_config_text, default_path, load_config
 
 CLEANER_GB = 8.0
 SILENT_GB = {"flare-llm-large": 17.0, "flare-large": 2.0}
@@ -143,10 +143,37 @@ def link_base_model(models_dir: Path, base_dir: Path) -> None:
     mpath.write_text(json.dumps(m, indent=2), encoding="utf-8")
 
 
-def plan(silent_model: str, cleanup: bool) -> tuple[list[str], list[str]]:
-    """(FLARE packages, official repositories) to download."""
-    repos = ["parakeet"] + (["qwen2.5-7b"] if silent_model == "flare-llm-large" else []) + (["cleanup"] if cleanup else [])
-    return [silent_model], repos
+VOICE_MODELS = [
+    ("nemo-parakeet-tdt-0.6b-v2", "Parakeet TDT 0.6B v2: English, fast and accurate (default)"),
+    ("nemo-parakeet-tdt-0.6b-v3", "Parakeet TDT 0.6B v3: 25 European languages, detected automatically"),
+    ("nemo-canary-1b-v2", "Canary 1B v2: 25 European languages; set the language"),
+    ("onnx-community/whisper-large-v3-turbo", "Whisper large-v3 turbo: about 100 languages; set the language"),
+    ("whisper-base", "Whisper base: small and fast, about 100 languages"),
+]
+
+
+def plan(silent_model: str | None, cleanup: bool, voice_model: str | None = DEFAULT_VOICE_MODEL) -> tuple[list[str], list[str]]:
+    """(FLARE packages, pinned official repositories) to download. None turns a mode off."""
+    packages = [silent_model] if silent_model else []
+    repos = (["parakeet"] if voice_model == DEFAULT_VOICE_MODEL else []) + \
+            (["qwen2.5-7b"] if silent_model == "flare-llm-large" else []) + (["cleanup"] if cleanup else [])
+    return packages, repos
+
+
+def _choose(ask, out, title: str, options: list[tuple[str, str]], default: int = 0) -> str:
+    out(f"\n{title}")
+    for i, (_, label) in enumerate(options, 1):
+        out(f"  {i}. {label}")
+    answer = ask(f"Choose 1-{len(options)} [{default + 1}]: ").strip()
+    if answer.isdigit() and 1 <= int(answer) <= len(options):
+        return options[int(answer) - 1][0]
+    return options[default][0] if not answer else answer
+
+
+def download_voice_model(model: str, dest: Path) -> None:
+    """Models other than the pinned default are fetched by onnx-asr from their own repositories."""
+    import onnx_asr
+    onnx_asr.load_model(model, str(dest))
 
 
 def run_setup(args, out=print, ask=input) -> int:
@@ -163,27 +190,61 @@ def run_setup(args, out=print, ask=input) -> int:
                 f"{'fits' if free >= need else 'does not fit'}")
     else:
         out("No CUDA GPU found. Silent mode needs an NVIDIA GPU; voice mode runs on the CPU.")
-    if args.silent_model:
-        silent = args.silent_model
-    elif existing:
-        silent = cfg.silent.model
-    else:
-        silent = choose_silent_model(free, cleanup)
-        out(f"Silent model: {silent} ({'fits this GPU' if silent == 'flare-llm-large' else 'the larger model does not fit this GPU'})")
+
+    interactive = not args.yes and not existing
+    modes = getattr(args, "modes", None)
+    if modes is None:
+        modes = (_choose(ask, out, "Which modes do you want?", [
+            ("both", "Silent and voice (mouth or speak)"), ("silent", "Silent only (mouth words)"),
+            ("voice", "Voice only (speak aloud)")]) if interactive else
+                 "both" if cfg.silent.enabled and cfg.voice.enabled else "silent" if cfg.silent.enabled else "voice")
+    silent_on, voice_on = modes in ("both", "silent"), modes in ("both", "voice")
+
+    silent = None
+    if silent_on:
+        if args.silent_model:
+            silent = args.silent_model
+        elif existing:
+            silent = cfg.silent.model
+        else:
+            fit = choose_silent_model(free, cleanup)
+            if interactive:
+                options = [("flare-llm-large", "FLARE-LLM Large: best accuracy, needs a large GPU"),
+                           ("flare-large", "FLARE Large: lighter, about 2 GB of GPU memory")]
+                silent = _choose(ask, out, f"Silent model (recommended for this GPU: {fit})", options,
+                                 default=0 if fit == "flare-llm-large" else 1)
+            else:
+                silent = fit
+            out(f"Silent model: {silent}")
+
+    voice_model, language = cfg.voice.model, cfg.voice.language
+    if voice_on:
+        voice_model = getattr(args, "voice_model", None) or (
+            _choose(ask, out, "Voice model (any onnx-asr model name also works)", VOICE_MODELS)
+            if interactive else cfg.voice.model)
+        language = getattr(args, "language", None)
+        if language is None:
+            language = (ask("Language code for Whisper or Canary, e.g. en or de (Enter to skip): ").strip()
+                        if interactive and voice_model != DEFAULT_VOICE_MODEL else cfg.voice.language)
+        out(f"Voice model: {voice_model}" + (f", language {language}" if language else ""))
 
     manifest = load_manifest()
     models_dir = cfg.models_dir
-    packages, repos = plan(silent, cleanup)
-    items = flare_downloads(manifest, models_dir, packages) + [face_download(manifest, models_dir)]
+    packages, repos = plan(silent, cleanup, voice_model if voice_on else None)
+    items = flare_downloads(manifest, models_dir, packages) + ([face_download(manifest, models_dir)] if silent_on else [])
     repo_items = {r["name"]: repo_downloads(r, models_dir) for r in manifest["repo"] if r["name"] in repos}
+    extra_voice = voice_on and voice_model != DEFAULT_VOICE_MODEL
     total = sum(i.size for i in items) + sum(i.size for group in repo_items.values() for i in group)
     out(f"\nDownloads into {models_dir}:")
-    out(f"  {silent} (Ghostwriter model repository): {sum(i.size for i in items) / 1e9:.1f} GB, "
-        f"{manifest['flare']['licence']}")
+    if packages:
+        out(f"  {silent} (Ghostwriter model repository): {sum(i.size for i in items) / 1e9:.1f} GB, "
+            f"{manifest['flare']['licence']}")
     for r in manifest["repo"]:
         if r["name"] in repo_items:
             out(f"  {r['repo']}: {sum(i.size for i in repo_items[r['name']]) / 1e9:.1f} GB, {r['licence']}")
-    out(f"  total {total / 1e9:.1f} GB")
+    if extra_voice:
+        out(f"  {voice_model}: from its own repository through onnx-asr (licence on its model card)")
+    out(f"  total {total / 1e9:.1f} GB" + (" plus the voice model" if extra_voice else ""))
     if not args.yes and ask("Download now? [y/N] ").strip().lower() not in ("y", "yes"):
         out("Nothing downloaded.")
         return 1
@@ -200,16 +261,23 @@ def run_setup(args, out=print, ask=input) -> int:
                         fetch(item, client)
                     else:
                         fetch_small(item, client)
+            if extra_voice:
+                from .config import speech_dir
+                out(f"  {voice_model}")
+                download_voice_model(voice_model, speech_dir(models_dir, voice_model))
         except (SetupError, httpx.HTTPError) as e:
             out(f"Setup failed: {e}")
+            return 4
+        except Exception as e:
+            out(f"Setup failed: could not download {voice_model}: {e}")
             return 4
     if "qwen2.5-7b" in repo_items:
         dest = next(r["dest"] for r in manifest["repo"] if r["name"] == "qwen2.5-7b")
         link_base_model(models_dir, models_dir / dest)
     if not existing:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(default_config_text(silent, cleanup), encoding="utf-8")
+        path.write_text(default_config_text(silent or "flare-large", cleanup, silent_on, voice_on, voice_model,
+                                            language), encoding="utf-8")
         out(f"\nWrote settings to {path}")
     out("Setup complete. Run `ghostwriter app`.")
     return 0
-

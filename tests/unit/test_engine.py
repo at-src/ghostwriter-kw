@@ -31,7 +31,8 @@ class Factory:
         self.readers.append(r)
         return r
 
-    def speech(self):
+    def speech(self, model="nemo-parakeet-tdt-0.6b-v2", language=""):
+        self.speech_args = (model, language)
         return FakeSpeechRecogniser("voice text")
 
     def cleaner(self, model_id):
@@ -120,3 +121,12 @@ def test_requests_run_one_at_a_time_in_order():
     for t in threads:
         t.join()
     assert f.readers[0].calls == [(10 + i, True) for i in range(4)]
+
+
+def test_modes_off_skip_their_models_and_language_is_passed():
+    """Validates Requirements 4.5 and 4.6."""
+    c, f = client(from_dict({"silent": {"enabled": False}, "voice": {"model": "nemo-canary-1b-v2", "language": "de"}}))
+    h = c.get("/health").json()
+    assert h["state"] == "ready" and h["models"]["lip_reader"] is None and f.readers == []
+    assert f.speech_args == ("nemo-canary-1b-v2", "de")
+    assert c.post("/transcribe/silent", content=crops()).status_code == 503

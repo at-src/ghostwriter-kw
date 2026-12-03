@@ -128,22 +128,31 @@ class FlareLipReader:
         self._model.close()
 
 
-class ParakeetRecogniser:
-    MODEL = "nemo-parakeet-tdt-0.6b-v2"
+class OnnxAsrRecogniser:
+    """Any speech model onnx-asr supports, loaded from its local folder (downloaded by setup)."""
 
-    def __init__(self, model_dir: Path, providers: list[str] | None = None) -> None:
+    def __init__(self, model_dir: Path, model: str = "nemo-parakeet-tdt-0.6b-v2", language: str = "",
+                 providers: list[str] | None = None) -> None:
         import onnx_asr
 
         model_dir = Path(model_dir)
         if not model_dir.exists():
-            raise ModelLoadError("parakeet", "model files are missing; run `ghostwriter setup`")
-        self.name = "parakeet-tdt-0.6b-v2"
-        self._model = onnx_asr.load_model(self.MODEL, str(model_dir), providers=providers or ["CPUExecutionProvider"])
+            raise ModelLoadError(model, "model files are missing; run `ghostwriter setup`")
+        self.name, self.language = model, language or None
+        try:
+            self._model = onnx_asr.load_model(model, str(model_dir), providers=providers or ["CPUExecutionProvider"])
+        except Exception as e:
+            raise ModelLoadError(model, f"could not load: {e}") from e
 
     def transcribe(self, samples, sample_rate):
         if len(samples) == 0:
             return ""
-        return str(self._model.recognize(np.asarray(samples, dtype=np.float32), sample_rate=sample_rate)).strip()
+        kwargs = {"language": self.language} if self.language else {}
+        out = self._model.recognize(np.asarray(samples, dtype=np.float32), sample_rate=sample_rate, **kwargs)
+        return str(out).strip()
+
+
+ParakeetRecogniser = OnnxAsrRecogniser   # the default speech model
 
 
 class QwenCleaner:

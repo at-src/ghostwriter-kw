@@ -104,6 +104,13 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
 - [x] 11. Checkpoint: full build
   - Run the full suite with `GHOSTWRITER_FULL_TESTS=1`, fix failures and run it again. Run the GPU tests where a GPU is present. Do the manual end-to-end check from the design's testing strategy. Ask the user if questions arise.
 
+- [x] 12. Mode choice and any onnx-asr voice model
+  - [x] 12.1 Add `[silent] enabled`, `[voice] enabled`, `[voice] model` and `[voice] language`; load any `onnx-asr` model through `OnnxAsrRecogniser` with the language when set; skip the models of a mode that is off and answer its hotkey with a message
+    - _Requirements: 4.5, 4.6_
+  - [x] 12.2 Add the setup start screen (modes, silent model, voice model, language), the `--modes`, `--voice-model` and `--language` options, and the download of other voice models through `onnx-asr`
+    - _Requirements: 10.8, 4.5_
+  - [x] 12.3 Write the tests: the start screen choices, the download plan per mode, modes off in the Engine and the controller, and the language passed to the recogniser
+    - **Validates: Requirements 4.5, 4.6, 10.8**
 ## Notes
 
 - Decisions during the run follow "Decisions during a run" in `.kiro/steering/orchestration.md`: small gaps are decided and recorded, and the run stops only at the checkpoints and for the cases listed there.
@@ -124,7 +131,9 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     { "id": 8, "tasks": ["8.1", "8.2"] },
     { "id": 9, "tasks": ["8.3", "9.1"] },
     { "id": 10, "tasks": ["9.2", "10.1"] },
-    { "id": 11, "tasks": ["11"] }
+    { "id": 11, "tasks": ["11"] },
+    { "id": 12, "tasks": ["12.1", "12.2"] },
+    { "id": 13, "tasks": ["12.3"] }
   ]
 }
 ```

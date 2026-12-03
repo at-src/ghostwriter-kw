@@ -21,7 +21,7 @@ from .wire import SAMPLE_RATE, WireError, decode_crops, decode_wav
 log = logging.getLogger("ghostwriter.engine")
 
 LOOPBACK = "127.0.0.1"
-SPEECH_DIR = "parakeet-tdt-0.6b-v2"
+from ..config import speech_dir  # noqa: E402,F401  (re-exported for callers)
 
 
 class ModelFactory:
@@ -34,9 +34,9 @@ class ModelFactory:
         from .models import FlareLipReader
         return FlareLipReader(self.models_dir / name, self.device)
 
-    def speech(self):
-        from .models import ParakeetRecogniser
-        return ParakeetRecogniser(self.models_dir / SPEECH_DIR)
+    def speech(self, model: str = "nemo-parakeet-tdt-0.6b-v2", language: str = ""):
+        from .models import OnnxAsrRecogniser
+        return OnnxAsrRecogniser(speech_dir(self.models_dir, model), model, language)
 
     def cleaner(self, model_id: str):
         from .models import QwenCleaner
@@ -62,9 +62,13 @@ class Engine:
     def load(self) -> None:
         self.state, self.error = "loading", None
         try:
-            if self.speech is None:
-                self.speech = self.factory.speech()
-            if self.lip_reader is None or self.lip_reader.name != self.lip_name:
+            if self.cfg.voice.enabled and self.speech is None:
+                self.speech = self.factory.speech(self.cfg.voice.model, self.cfg.voice.language)
+            if not self.cfg.silent.enabled:
+                if self.lip_reader is not None:
+                    self.lip_reader.close()
+                    self.lip_reader = None
+            elif self.lip_reader is None or self.lip_reader.name != self.lip_name:
                 if self.lip_reader is not None:
                     self.lip_reader.close()
                     self.lip_reader = None
@@ -138,7 +142,7 @@ def create_app(cfg: Config, factory) -> FastAPI:
         if engine.state != "ready":
             raise HTTPException(503, f"engine is {engine.state}" + (f": {engine.error}" if engine.error else ""))
         if kind == "silent" and engine.lip_reader is None or kind == "voice" and engine.speech is None:
-            raise HTTPException(503, f"no {kind} model loaded")
+            raise HTTPException(503, f"{kind} mode is off")
 
     @app.get("/health")
     async def health() -> dict:

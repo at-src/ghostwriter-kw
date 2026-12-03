@@ -29,8 +29,12 @@ class Hotkeys:
     min_hold_seconds: float = 0.5
 
 
+DEFAULT_VOICE_MODEL = "nemo-parakeet-tdt-0.6b-v2"
+
+
 @dataclass(frozen=True)
 class Silent:
+    enabled: bool = True
     model: str = "flare-llm-large"
     camera: str | int = "auto"
     max_seconds: float = 20
@@ -40,6 +44,9 @@ class Silent:
 
 @dataclass(frozen=True)
 class Voice:
+    enabled: bool = True
+    model: str = DEFAULT_VOICE_MODEL   # any onnx-asr model name
+    language: str = ""                 # for models that take one (Whisper, Canary); empty: the model decides
     microphone: str | int = "default"
     max_seconds: float = 120
     silence_rms: float = 0.01
@@ -99,6 +106,13 @@ class Config:
         return f"http://{self.engine.host}:{self.engine.port}"
 
 
+def speech_dir(models_dir: Path, model: str) -> Path:
+    """Folder of a speech model: the pinned default keeps its own name, others live under asr/."""
+    if model == DEFAULT_VOICE_MODEL:
+        return Path(models_dir) / "parakeet-tdt-0.6b-v2"
+    return Path(models_dir) / "asr" / model.replace("/", "--")
+
+
 def default_path() -> Path:
     return Path(platformdirs.user_config_dir(APP_NAME, appauthor=False)) / "config.toml"
 
@@ -130,6 +144,8 @@ def _check_value(section: str, name: str, value, default):
         raise ConfigError(key, f"must be one of {', '.join(HOTKEYS)}")
     if key == "silent.model" and value not in SILENT_MODELS:
         raise ConfigError(key, f"must be one of {', '.join(SILENT_MODELS)}")
+    if key == "voice.model" and not str(value).strip():
+        raise ConfigError(key, "must name an onnx-asr model")
     if key == "silent.face_missing_limit" and value > 1:
         raise ConfigError(key, "must be between 0 and 1")
     if key == "engine.host" and value != "127.0.0.1":
@@ -155,6 +171,8 @@ def from_dict(data: dict) -> Config:
             updates[name] = _check_value(section, name, value, known[name])
         sections[section] = dataclasses.replace(default_obj, **updates)
     cfg = Config(**sections)
+    if not cfg.silent.enabled and not cfg.voice.enabled:
+        raise ConfigError("voice.enabled", "at least one of silent and voice mode must be on")
     if cfg.hotkeys.silent == cfg.hotkeys.voice:
         raise ConfigError("hotkeys.voice", "must differ from hotkeys.silent")
     return cfg
@@ -202,7 +220,8 @@ def save_config(cfg: Config, path: Path | None = None) -> None:
     os.replace(tmp, path)
 
 
-def default_config_text(silent_model: str = "flare-llm-large", cleanup: bool = True) -> str:
+def default_config_text(silent_model: str = "flare-llm-large", cleanup: bool = True, silent_on: bool = True,
+                        voice_on: bool = True, voice_model: str = DEFAULT_VOICE_MODEL, language: str = "") -> str:
     return f"""# Ghostwriter settings. Delete a line to use its default.
 
 [hotkeys]
@@ -211,6 +230,7 @@ voice = "right_alt"
 min_hold_seconds = 0.5
 
 [silent]
+enabled = {_toml_value(silent_on)}
 model = "{silent_model}"    # flare-llm-large | flare-large
 camera = "auto"              # "auto" or a camera number
 max_seconds = 20
@@ -218,6 +238,9 @@ face_missing_limit = 0.2     # share of frames without a face that discards the 
 brightness_min = 60          # mean grey level of the face, 0-255
 
 [voice]
+enabled = {_toml_value(voice_on)}
+model = "{voice_model}"   # any onnx-asr model, e.g. nemo-parakeet-tdt-0.6b-v3, nemo-canary-1b-v2, whisper-base
+language = "{language}"            # for Whisper and Canary, e.g. "de"; empty: the model decides
 microphone = "default"
 max_seconds = 120
 silence_rms = 0.01

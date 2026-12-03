@@ -21,7 +21,7 @@ inclusion: always
 ## Network use
 
 - The network is used only to download models the user has asked for.
-- Every download comes from a fixed, documented URL and is checked against a published checksum or file size before use.
+- Every download comes from a fixed, documented URL and is checked against a published checksum or file size before use. One exception: a voice model other than the default is fetched by `onnx-asr` from that model's own published repository, during setup only.
 - The local LLM and any local model server listen only on `127.0.0.1`.
 
 ## Typing into other apps

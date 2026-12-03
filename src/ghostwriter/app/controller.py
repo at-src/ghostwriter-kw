@@ -32,6 +32,8 @@ MESSAGES = {
     "cancelled": "Cancelled",
     "dark": "Too dark",
     "camera_off": "Camera off",
+    "off_silent": "Silent mode is off",
+    "off_voice": "Voice mode is off",
 }
 
 
@@ -65,6 +67,9 @@ class DictationController:
     # ---- push-to-talk callbacks (called on the hotkey thread)
 
     def on_start(self, mode: Mode) -> bool:
+        if not (self.cfg.silent.enabled if mode is Mode.SILENT else self.cfg.voice.enabled):
+            self.overlay.message(MESSAGES["off_silent" if mode is Mode.SILENT else "off_voice"])
+            return False
         if not self.engine.ready:
             self.overlay.message(MESSAGES["engine"])
             return False
