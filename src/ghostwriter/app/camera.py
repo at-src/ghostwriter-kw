@@ -1,12 +1,17 @@
 """Webcam capture on a background thread, with face landmarks for every recorded frame."""
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
 from dataclasses import dataclass
 
-import cv2
+# DirectShow is tried first; when Media Foundation is the fallback, it opens in seconds instead of
+# minutes without its hardware transforms.
+os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
+
+import cv2  # noqa: E402
 import numpy as np
 
 from ..vision.checks import face_brightness
@@ -27,8 +32,8 @@ def _open_device(index: int):
     for backend in backends:
         cap = cv2.VideoCapture(index, backend)
         if cap.isOpened():
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
             cap.set(cv2.CAP_PROP_FPS, 30)
             ok, _ = cap.read()
             if ok:
@@ -74,6 +79,8 @@ class Camera:
         self._preview: PreviewFrame | None = None
         self._last_use = time.monotonic()
         self._stop = threading.Event()
+        self._opening = False
+        self.error: str | None = None
 
     def _ensure_open(self) -> None:
         if self._cap is None:
@@ -120,9 +127,23 @@ class Camera:
             self._preview = None
 
     def start_recording(self) -> None:
+        """Start keeping frames. Opening the device can take seconds, so it happens on a background
+        thread and the hotkey is never blocked; frames are kept from the moment the camera delivers them."""
         with self._lock:
             self._recording = []
-        self._ensure_open()
+        self._last_use = time.monotonic()
+        if self._cap is None and not self._opening:
+            self._opening = True
+            threading.Thread(target=self._open_async, name="camera-open", daemon=True).start()
+
+    def _open_async(self) -> None:
+        try:
+            self._ensure_open()
+            self.error = None
+        except RuntimeError as e:
+            self.error = str(e)
+        finally:
+            self._opening = False
 
     def stop_recording(self) -> list[FrameSample]:
         with self._lock:

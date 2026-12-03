@@ -111,7 +111,10 @@ class FlareLipReader:
         needed = float(manifest.get("gpu_memory_gb", 0))
         try:
             from .flare import load
-            self._model = load(model_dir, device)
+            # GHOSTWRITER_QUANTIZE=4bit loads the FLARE-LLM base model through bitsandbytes, for testing on
+            # GPUs with less memory. Version 1 does not expose it as a setting.
+            quantize = os.environ.get("GHOSTWRITER_QUANTIZE") or None
+            self._model = load(model_dir, device, quantize=quantize) if quantize else load(model_dir, device)
         except Exception as e:
             if "out of memory" in str(e).lower():
                 raise ModelLoadError(self.name, "not enough GPU memory", needed, _free_gpu_gb()) from e

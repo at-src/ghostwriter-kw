@@ -79,7 +79,9 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
     from .tray import Tray
 
     logging.basicConfig(level=logging.DEBUG if cfg.privacy.debug_log else logging.INFO,
-                        format="%(asctime)s %(name)s %(message)s")
+                        format="%(asctime)s %(name)s %(message)s", force=True)
+    for noisy in ("httpx", "httpcore", "matplotlib", "PIL"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     config_path = Path(config_path) if config_path else default_path()
     root = tk.Tk()
     root.withdraw()
@@ -130,6 +132,7 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
     tray.start()
     listener.start()
     threading.Thread(target=start_engine, daemon=True).start()
+    threading.Thread(target=engine.refresh_forever, daemon=True).start()
     try:
         root.mainloop()
     finally:

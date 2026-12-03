@@ -80,6 +80,7 @@ class DictationController:
         self._timer.daemon = True
         self._timer.start()
         self.overlay.listening(mode)
+        log.info("%s dictation started", mode.value)
         return True
 
     def _limit(self) -> None:
@@ -97,6 +98,7 @@ class DictationController:
         return self.camera.stop_recording() if mode is Mode.SILENT else self.mic.stop_recording()
 
     def on_cancel(self, mode: Mode, reason: str) -> None:
+        log.info("%s dictation cancelled: %s", mode.value, reason)
         data = self._collect(mode)
         del data
         if reason == "esc":
@@ -106,6 +108,7 @@ class DictationController:
 
     def on_stop(self, mode: Mode) -> None:
         data = self._collect(mode)
+        log.info("%s dictation stopped: %d %s", mode.value, len(data), "frames" if mode is Mode.SILENT else "samples")
         self.overlay.working()
         self.run_async(lambda: self._finish(mode, data))
 
@@ -116,6 +119,9 @@ class DictationController:
         try:
             if mode is Mode.SILENT:
                 pre = self.engine.preprocess
+                if not data and getattr(self.camera, "error", None):
+                    self.overlay.message(MESSAGES["camera"])
+                    return
                 crops = silent_crops(data, CropParams.from_dict(pre), self.cfg.silent.face_missing_limit) if pre else None
                 if crops is None:
                     self.overlay.message(MESSAGES["face"])
@@ -134,6 +140,7 @@ class DictationController:
             return
         finally:
             data = None
+        log.info("%s result in %s ms from %s", mode.value, result.get("ms"), result.get("model"))
         text = (result.get("final") or "").strip()
         if self.cfg.privacy.save_clips:
             self._save_clip(mode, payload, result)

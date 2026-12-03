@@ -21,18 +21,30 @@ class EngineClient:
         self._http = httpx.Client(base_url=base_url, transport=transport,
                                   timeout=httpx.Timeout(60.0, connect=2.0))
         self._health: dict | None = None
+        self._checked_at = 0.0
 
     def health(self) -> dict | None:
         try:
             self._health = self._http.get("/health").json()
         except (httpx.HTTPError, ValueError):
             self._health = None
+        self._checked_at = time.monotonic()
         return self._health
 
     @property
     def ready(self) -> bool:
+        """Whether the Engine is ready. Uses a health answer from the last few seconds when there is one,
+        so a hotkey press does not wait for a network round trip."""
+        if self._health is not None and time.monotonic() - self._checked_at < 5.0:
+            return self._health.get("state") == "ready"
         h = self.health()
         return bool(h and h.get("state") == "ready")
+
+    def refresh_forever(self, interval: float = 2.0, stop=None) -> None:
+        """Keep the cached health answer fresh; run on a background thread."""
+        while stop is None or not stop.is_set():
+            self.health()
+            time.sleep(interval)
 
     @property
     def preprocess(self) -> dict | None:
