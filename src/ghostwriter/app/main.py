@@ -107,23 +107,38 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
 
     state = {"proc": None}
 
+    names = {"right_ctrl": "right Ctrl", "right_alt": "right Alt", "left_alt": "left Alt",
+             "right_shift": "right Shift"}
+    hint = f"Hold {names[cfg.hotkeys.silent]}: mouth  ·  {names[cfg.hotkeys.voice]}: speak  ·  Esc: discard / camera off"
+    if cfg.hotkeys.setup:
+        hint += "  ·  " + cfg.hotkeys.setup.replace("<", "").replace(">", "").title() + ": setup"
+
     def start_engine() -> None:
+        """Bring the Engine up, then keep the pill on screen: ready, or waiting while the Engine is away."""
+        import time
+
         overlay.loading()
         try:
             state["proc"] = ensure_engine(engine, cfg.engine.autostart, config_path)
-            h = engine.health() or {}
-            if h.get("state") == "error":
-                overlay.error(h.get("error") or "Engine error")
-                tray.notify(h.get("error") or "Engine error")
-            else:
-                names = {"right_ctrl": "right Ctrl", "right_alt": "right Alt", "left_alt": "left Alt",
-                         "right_shift": "right Shift"}
-                hint = f"Hold {names[cfg.hotkeys.silent]}: mouth  ·  {names[cfg.hotkeys.voice]}: speak  ·  Esc: discard / camera off"
-                if cfg.hotkeys.setup:
-                    hint += "  ·  " + cfg.hotkeys.setup.replace("<", "").replace(">", "").title() + ": setup"
-                overlay.idle(hint)
         except EngineUnavailable as e:
-            overlay.error(str(e))
+            log.warning("engine unavailable: %s", e)
+        shown = None
+        while True:
+            h = engine.health()
+            now = "ready" if h and h.get("state") == "ready" else "error" if h and h.get("state") == "error" \
+                else "loading" if h else "away"
+            if now != shown:
+                if now == "ready":
+                    overlay.idle(hint)
+                elif now == "error":
+                    overlay.loading("Engine error: " + (h.get("error") or "")[:80])
+                    tray.notify(h.get("error") or "Engine error")
+                elif now == "loading":
+                    overlay.loading("Loading models")
+                else:
+                    overlay.loading("Engine not reachable · retrying")
+                shown = now
+            time.sleep(3)
 
     def quit_app() -> None:
         root.after(0, root.quit)
