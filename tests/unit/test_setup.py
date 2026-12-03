@@ -122,7 +122,7 @@ def test_start_screen_choices(tmp_path, monkeypatch):
     monkeypatch.setattr(setup_cmd, "fetch", lambda item, client: None)
     fetched = []
     monkeypatch.setattr(setup_cmd, "download_voice_model", lambda m, d: fetched.append((m, d.name)))
-    answers = iter(["3", "3", "de", "y"])          # voice only, Canary, German, download
+    answers = iter(["3", "3", "de", "2", "y"])     # voice only, Canary, German, left Alt, download
     cfg = tmp_path / "config.toml"
     args = type("A", (), {"config": cfg, "silent_model": None, "no_cleanup": True, "yes": False})()
     assert setup_cmd.run_setup(args, out=lambda s: None, ask=lambda q: next(answers)) == 0
@@ -130,3 +130,11 @@ def test_start_screen_choices(tmp_path, monkeypatch):
     c = load_config(cfg)
     assert (c.silent.enabled, c.voice.enabled, c.voice.model, c.voice.language) == (False, True, "nemo-canary-1b-v2", "de")
     assert fetched == [("nemo-canary-1b-v2", "nemo-canary-1b-v2")]
+    assert c.hotkeys.voice == "left_alt"
+    # Reconfigure later: same questions, answers saved over the existing file.
+    answers = iter(["1", "2", "", "", "", "3", "y"])  # both, FLARE Large, keep Canary, no language, keep silent key, right Shift
+    args2 = type("A", (), {"config": cfg, "silent_model": None, "no_cleanup": True, "yes": False, "reconfigure": True})()
+    assert setup_cmd.run_setup(args2, out=lambda s: None, ask=lambda q: next(answers)) == 0
+    c = load_config(cfg)
+    assert (c.silent.enabled, c.silent.model, c.voice.model, c.hotkeys.silent, c.hotkeys.voice) == (
+        True, "flare-large", "nemo-canary-1b-v2", "right_ctrl", "right_shift")

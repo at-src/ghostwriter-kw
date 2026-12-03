@@ -111,6 +111,8 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     - _Requirements: 10.8, 4.5_
   - [x] 12.3 Write the tests: the start screen choices, the download plan per mode, modes off in the Engine and the controller, and the language passed to the recogniser
     - **Validates: Requirements 4.5, 4.6, 10.8**
+  - [x] 12.4 Ask for the hotkeys on the start screen, run the start screen on the first `ghostwriter app`, and add `setup --reconfigure` with the tray item "Change models, modes and keys", tested with a reconfigure run
+    - _Requirements: 10.8, 10.9, 10.10_
 ## Notes
 
 - Decisions during the run follow "Decisions during a run" in `.kiro/steering/orchestration.md`: small gaps are decided and recorded, and the run stops only at the checkpoints and for the cases listed there.
@@ -133,7 +135,7 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     { "id": 10, "tasks": ["9.2", "10.1"] },
     { "id": 11, "tasks": ["11"] },
     { "id": 12, "tasks": ["12.1", "12.2"] },
-    { "id": 13, "tasks": ["12.3"] }
+    { "id": 13, "tasks": ["12.3", "12.4"] }
   ]
 }
 ```

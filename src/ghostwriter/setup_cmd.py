@@ -191,7 +191,10 @@ def run_setup(args, out=print, ask=input) -> int:
     else:
         out("No CUDA GPU found. Silent mode needs an NVIDIA GPU; voice mode runs on the CPU.")
 
-    interactive = not args.yes and not existing
+    reconfigure = bool(getattr(args, "reconfigure", False))
+    interactive = not args.yes and (not existing or reconfigure)
+    if interactive:
+        out("\nGhostwriter setup. Press Enter to keep the suggested choice.")
     modes = getattr(args, "modes", None)
     if modes is None:
         modes = (_choose(ask, out, "Which modes do you want?", [
@@ -204,7 +207,7 @@ def run_setup(args, out=print, ask=input) -> int:
     if silent_on:
         if args.silent_model:
             silent = args.silent_model
-        elif existing:
+        elif existing and not reconfigure:
             silent = cfg.silent.model
         else:
             fit = choose_silent_model(free, cleanup)
@@ -219,14 +222,29 @@ def run_setup(args, out=print, ask=input) -> int:
 
     voice_model, language = cfg.voice.model, cfg.voice.language
     if voice_on:
+        default_voice = next((i for i, (m, _) in enumerate(VOICE_MODELS) if m == cfg.voice.model), 0)
         voice_model = getattr(args, "voice_model", None) or (
-            _choose(ask, out, "Voice model (any onnx-asr model name also works)", VOICE_MODELS)
+            _choose(ask, out, "Voice model (any onnx-asr model name also works)", VOICE_MODELS, default_voice)
             if interactive else cfg.voice.model)
         language = getattr(args, "language", None)
         if language is None:
             language = (ask("Language code for Whisper or Canary, e.g. en or de (Enter to skip): ").strip()
                         if interactive and voice_model != DEFAULT_VOICE_MODEL else cfg.voice.language)
         out(f"Voice model: {voice_model}" + (f", language {language}" if language else ""))
+
+    keys = [("right_ctrl", "Right Ctrl"), ("right_alt", "Right Alt (AltGr)"), ("left_alt", "Left Alt"),
+            ("right_shift", "Right Shift (do not hold for 8 s: Windows turns on Filter Keys)")]
+    silent_key, voice_key = cfg.hotkeys.silent, cfg.hotkeys.voice
+    if interactive:
+        index = {k: i for i, (k, _) in enumerate(keys)}
+        if silent_on:
+            silent_key = _choose(ask, out, "Key to hold for silent mode", keys, index[silent_key])
+        if voice_on:
+            choices = [k for k in keys if k[0] != silent_key]
+            voice_key = _choose(ask, out, "Key to hold for voice mode", choices,
+                                next((i for i, (k, _) in enumerate(choices) if k == voice_key), 0))
+        if silent_key == voice_key:
+            voice_key = next(k for k, _ in keys if k != silent_key)
 
     manifest = load_manifest()
     models_dir = cfg.models_dir
@@ -276,8 +294,21 @@ def run_setup(args, out=print, ask=input) -> int:
         link_base_model(models_dir, models_dir / dest)
     if not existing:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(default_config_text(silent or "flare-large", cleanup, silent_on, voice_on, voice_model,
-                                            language), encoding="utf-8")
+        text = default_config_text(silent or "flare-large", cleanup, silent_on, voice_on, voice_model, language)
+        text = text.replace('silent = "right_ctrl"', f'silent = "{silent_key}"', 1)
+        text = text.replace('voice = "right_alt"', f'voice = "{voice_key}"', 1)
+        path.write_text(text, encoding="utf-8")
         out(f"\nWrote settings to {path}")
+    elif reconfigure:
+        import dataclasses
+        from .config import save_config
+        new = dataclasses.replace(
+            cfg,
+            hotkeys=dataclasses.replace(cfg.hotkeys, silent=silent_key, voice=voice_key),
+            silent=dataclasses.replace(cfg.silent, enabled=silent_on, model=silent or cfg.silent.model),
+            voice=dataclasses.replace(cfg.voice, enabled=voice_on, model=voice_model, language=language),
+            cleanup=dataclasses.replace(cfg.cleanup, enabled=cleanup))
+        save_config(new, path)
+        out(f"\nSaved settings to {path}. Restart Ghostwriter to use them.")
     out("Setup complete. Run `ghostwriter app`.")
     return 0

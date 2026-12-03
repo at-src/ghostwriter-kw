@@ -23,7 +23,8 @@ def _icon_image():
 class Tray:
     def __init__(self, cfg: Config, config_path: Path, engine, on_quit: Callable[[], None],
                  on_check: Callable[[], None], on_change: Callable[[Config], None],
-                 cameras: list[int], microphones: list[tuple[int, str]]) -> None:
+                 cameras: list[int], microphones: list[tuple[int, str]], on_setup: Callable[[], None] | None = None) -> None:
+        self.on_setup = on_setup
         self.cfg, self.config_path, self.engine = cfg, Path(config_path), engine
         self.on_quit, self.on_check, self.on_change = on_quit, on_check, on_change
         self.cameras, self.microphones = cameras, microphones
@@ -86,6 +87,7 @@ class Tray:
             I("Microphone", M(*mics)),
             M.SEPARATOR,
             I("Check framing", lambda icon, item: self.on_check(), default=True),
+            I("Change models, modes and keys...", lambda icon, item: self.on_setup and self.on_setup()),
             I("Open settings file", self._open_settings),
             I("Quit", lambda icon, item: self.on_quit()),
         )

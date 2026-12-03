@@ -23,6 +23,7 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--voice-model", help="any onnx-asr model name (default: nemo-parakeet-tdt-0.6b-v2)")
     s.add_argument("--language", help="language code for voice models that take one, e.g. de")
     s.add_argument("--yes", action="store_true", help="download without asking")
+    s.add_argument("--reconfigure", action="store_true", help="ask the setup questions again and save the answers")
     sub.add_parser("check", help="open the camera framing check")
     t = sub.add_parser("transcribe", help="transcribe a video or audio file")
     t.add_argument("file", type=Path)
@@ -43,6 +44,16 @@ def main(argv: list[str] | None = None) -> int:
             from .engine.server import run_engine
             return run_engine(cfg)
         if args.command == "app":
+            from .config import default_path
+            if not (args.config or default_path()).exists():
+                # First start: ask the setup questions, download the models, then start the app.
+                from .setup_cmd import run_setup
+                setup_args = argparse.Namespace(config=args.config, silent_model=None, no_cleanup=False, yes=False,
+                                                modes=None, voice_model=None, language=None, reconfigure=False)
+                code = run_setup(setup_args)
+                if code != 0:
+                    return code
+                cfg = load_config(args.config)
             from .app.main import run_app
             return run_app(cfg, args.config)
         if args.command == "check":

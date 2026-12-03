@@ -156,7 +156,9 @@ Out of scope for version 1: calibration to the user's face (the user mouthing pr
 5. WHEN a download is interrupted, THE setup command SHALL resume it on the next run.
 6. THE setup command SHALL write a default configuration file if none exists.
 7. WHEN setup writes a new configuration file and the user has not chosen a silent model with `--silent-model`, THE setup command SHALL set the silent model to FLARE_LLM_Large if the GPU's free memory covers it (plus the Cleaner when cleanup is on), and to FLARE_Large otherwise, and SHALL report the choice.
-8. WHEN setup runs without `--yes` and no configuration file exists, THE setup command SHALL show a start screen that asks which modes to set up (both, silent only or voice only), which silent model and which voice model to use, and the language for voice models that take one, and SHALL download only the models for the chosen modes.
+8. WHEN setup runs without `--yes` and no configuration file exists, THE setup command SHALL show a start screen that asks which modes to set up (both, silent only or voice only), which silent model and which voice model to use, the language for voice models that take one, and the hotkey for each mode, and SHALL download only the models for the chosen modes.
+9. WHEN `ghostwriter app` starts and no configuration file exists, THE App SHALL run the start screen first and then start.
+10. WHEN the user chooses "Change models, modes and keys" in the tray menu, or runs `ghostwriter setup --reconfigure`, THE setup command SHALL ask the start screen questions again with the current settings as the defaults, download what the new choices need, and save the answers.
 
 ### Requirement 11: Tray icon and settings
 
@@ -165,7 +167,7 @@ Out of scope for version 1: calibration to the user's face (the user mouthing pr
 #### Acceptance Criteria
 
 1. THE App SHALL show a tray icon while it runs.
-2. THE tray menu SHALL let the user choose the Lip_Reader, turn cleanup on or off, choose the camera and the microphone, open the framing check, open the configuration file and quit.
+2. THE tray menu SHALL let the user choose the Lip_Reader, turn cleanup on or off, choose the camera and the microphone, open the framing check, change the models, modes and keys, open the configuration file and quit.
 3. WHEN the user changes a setting in the tray menu, THE App SHALL save it to the configuration file and apply it without a restart.
 4. THE App SHALL read all settings from one TOML configuration file in the user's configuration folder.
 5. IF the configuration file contains an unknown key or an invalid value, THEN THE App SHALL report the key and the reason and SHALL NOT start.

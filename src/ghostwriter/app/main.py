@@ -140,7 +140,16 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
         args = [sys.executable, "-m", "ghostwriter"] + (["--config", str(config_path)] if config_path else []) + ["check"]
         subprocess.Popen(args, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
-    tray = Tray(cfg, config_path, engine, quit_app, open_check, on_change, list_cameras(), list_microphones())
+    def open_setup() -> None:
+        # Setup asks questions, so it opens in its own console window.
+        import subprocess
+        import sys
+
+        args = [sys.executable, "-m", "ghostwriter", "--config", str(config_path), "setup", "--reconfigure"]
+        subprocess.Popen(args, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+
+    tray = Tray(cfg, config_path, engine, quit_app, open_check, on_change, list_cameras(), list_microphones(),
+                on_setup=open_setup)
     tray.start()
     listener.start()
     threading.Thread(target=start_engine, daemon=True).start()

@@ -35,7 +35,7 @@ py -3.12 -m venv .venv
 
 Setup reports your GPU, chooses the silent model that fits it, lists every download with its size and licence, and asks before downloading. Each file is checked against its published SHA-256. An interrupted download resumes the next time you run setup.
 
-Options: `--modes both|silent|voice` to set up only one mode, `--silent-model flare-large` or `--silent-model flare-llm-large` to choose the lip-reading model yourself, `--voice-model NAME` to use any [onnx-asr](https://github.com/istupakov/onnx-asr) model, `--language CODE` for voice models that take a language (Whisper, Canary), `--no-cleanup` to skip the cleanup model, and `--yes` to download without asking. Without `--yes`, a first run asks these questions on a short start screen.
+Options: `--modes both|silent|voice` to set up only one mode, `--silent-model flare-large` or `--silent-model flare-llm-large` to choose the lip-reading model yourself, `--voice-model NAME` to use any [onnx-asr](https://github.com/istupakov/onnx-asr) model, `--language CODE` for voice models that take a language (Whisper, Canary), `--no-cleanup` to skip the cleanup model, and `--yes` to download without asking. Without `--yes`, a first run asks these questions on a short start screen, including the key to hold for each mode. Running `ghostwriter app` for the first time shows the same start screen. To change your choices later, use **Change models, modes and keys** in the tray menu, or run `ghostwriter setup --reconfigure`, then restart Ghostwriter.
 
 Voice models you can pick include `nemo-parakeet-tdt-0.6b-v2` (English, the default), `nemo-parakeet-tdt-0.6b-v3` (25 European languages), `nemo-canary-1b-v2`, `onnx-community/whisper-large-v3-turbo` and `whisper-base`.
 
@@ -60,7 +60,7 @@ Tips for silent mode: face the camera, keep your face lit from the front, and mo
 
 ### Tray menu
 
-The tray icon lets you choose the silent model, turn cleanup on or off, pick the camera and microphone, open the framing check and open the settings file.
+The tray icon lets you choose the silent model, turn cleanup on or off, pick the camera and microphone, open the framing check, change the models, modes and keys, and open the settings file. Clicking the icon opens the framing check.
 
 ### Transcribe a file
 
