@@ -119,7 +119,7 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
             else:
                 names = {"right_ctrl": "right Ctrl", "right_alt": "right Alt", "left_alt": "left Alt",
                          "right_shift": "right Shift"}
-                overlay.idle(f"Hold {names[cfg.hotkeys.silent]}: mouth  ·  {names[cfg.hotkeys.voice]}: speak  ·  Esc: camera off")
+                overlay.idle(f"Hold {names[cfg.hotkeys.silent]}: mouth  ·  {names[cfg.hotkeys.voice]}: speak  ·  Esc: discard / camera off")
         except EngineUnavailable as e:
             overlay.error(str(e))
 
