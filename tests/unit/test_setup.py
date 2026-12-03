@@ -90,7 +90,7 @@ def test_start_screen_and_reconfigure(tmp_path, monkeypatch):
     monkeypatch.setattr(setup_cmd, "gpu_report", lambda: (None, 0.0))
     fetched = []
     fake_downloads(monkeypatch, fetched)
-    answers = iter(["3", "3", "de", "2", "y"])     # voice only, Canary, German, left Alt, download
+    answers = iter(["3", "3", "German", "y", "2", "y"])   # voice only, Canary, German, change keys, left Alt, download
     cfg = tmp_path / "config.toml"
     args = type("A", (), {"config": cfg, "silent_model": None, "no_cleanup": True, "yes": False})()
     assert setup_cmd.run_setup(args, out=lambda s: None, ask=lambda q: next(answers)) == 0
@@ -98,7 +98,7 @@ def test_start_screen_and_reconfigure(tmp_path, monkeypatch):
     assert (c.silent.enabled, c.voice.enabled, c.voice.model, c.voice.language) == (False, True, "nemo-canary-1b-v2", "de")
     assert c.hotkeys.voice == "left_alt"
     assert fetched == [("voice", "nemo-canary-1b-v2")]          # voice only: no lip-reading downloads
-    answers = iter(["1", "2", "", "", "", "3", "y"])  # both, FLARE Large, keep Canary, no language, keep key, right Shift
+    answers = iter(["1", "2", "", "", "y", "", "3", ""])  # both, FLARE Large, keep Canary, auto, change keys, keep, right Shift, Enter
     args2 = type("A", (), {"config": cfg, "silent_model": None, "no_cleanup": True, "yes": False, "reconfigure": True})()
     assert setup_cmd.run_setup(args2, out=lambda s: None, ask=lambda q: next(answers)) == 0
     c = load_config(cfg)

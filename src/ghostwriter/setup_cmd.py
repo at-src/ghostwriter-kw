@@ -79,12 +79,24 @@ def link_base_model(models_dir: Path, base_dir: Path) -> None:
 
 
 VOICE_MODELS = [
-    ("nemo-parakeet-tdt-0.6b-v2", "Parakeet TDT 0.6B v2: English, fast and accurate (default)"),
-    ("nemo-parakeet-tdt-0.6b-v3", "Parakeet TDT 0.6B v3: 25 European languages, detected automatically"),
-    ("nemo-canary-1b-v2", "Canary 1B v2: 25 European languages; set the language"),
-    ("onnx-community/whisper-large-v3-turbo", "Whisper large-v3 turbo: about 100 languages; set the language"),
-    ("whisper-base", "Whisper base: small and fast, about 100 languages"),
+    ("nemo-parakeet-tdt-0.6b-v2", "Parakeet v2", "lang: en · fast and very accurate"),
+    ("nemo-parakeet-tdt-0.6b-v3", "Parakeet v3", "25 European languages, detected automatically"),
+    ("nemo-canary-1b-v2", "Canary 1B v2", "25 European languages"),
+    ("onnx-community/whisper-large-v3-turbo", "Whisper large-v3 turbo", "about 100 languages"),
+    ("whisper-base", "Whisper base", "about 100 languages · small and fast"),
+    ("other", "Another model", "type its name; full list: " + "https://github.com/istupakov/onnx-asr#supported-model-names"),
 ]
+TAKES_LANGUAGE = ("whisper", "canary")
+LANGUAGES = {"english": "en", "german": "de", "french": "fr", "spanish": "es", "italian": "it",
+             "portuguese": "pt", "dutch": "nl", "polish": "pl", "russian": "ru", "ukrainian": "uk",
+             "hindi": "hi", "chinese": "zh", "japanese": "ja", "korean": "ko", "arabic": "ar",
+             "turkish": "tr", "swedish": "sv", "danish": "da", "finnish": "fi", "greek": "el",
+             "czech": "cs", "romanian": "ro", "hungarian": "hu", "bengali": "bn", "urdu": "ur",
+             "tamil": "ta", "telugu": "te", "marathi": "mr", "indonesian": "id", "vietnamese": "vi"}
+KEY_SETTINGS = {"ctrl_r": "right_ctrl", "alt_r": "right_alt", "alt_gr": "right_alt", "alt_l": "left_alt",
+                "shift_r": "right_shift"}
+KEY_LABELS = {"right_ctrl": "right Ctrl", "right_alt": "right Alt", "left_alt": "left Alt",
+              "right_shift": "right Shift"}
 
 
 def plan(silent_model: str | None, cleanup: bool) -> list[str]:
@@ -93,14 +105,49 @@ def plan(silent_model: str | None, cleanup: bool) -> list[str]:
             (["flare-llm-large", "qwen2.5-7b"] if silent_model == "flare-llm-large" else []) +
             (["cleanup"] if cleanup else []))
 
-def _choose(ask, out, title: str, options: list[tuple[str, str]], default: int = 0) -> str:
-    out(f"\n{title}")
-    for i, (_, label) in enumerate(options, 1):
-        out(f"  {i}. {label}")
-    answer = ask(f"Choose 1-{len(options)} [{default + 1}]: ").strip()
-    if answer.isdigit() and 1 <= int(answer) <= len(options):
-        return options[int(answer) - 1][0]
-    return options[default][0] if not answer else answer
+class Prompts:
+    """The setup questions: an arrow-key menu in a Windows console, numbered answers otherwise (and in tests)."""
+
+    def __init__(self, ask, out, arrows: bool) -> None:
+        self.ask, self.out, self.arrows = ask, out, arrows
+
+    def choose(self, title: str, options: list[tuple], default: int = 0) -> str:
+        opts = [(o[0], o[1], o[2] if len(o) > 2 else "") for o in options]
+        if self.arrows:
+            from .console_ui import arrow_select
+            return arrow_select(title, opts, default)
+        self.out(f"\n{title}")
+        for i, (_, label, hint) in enumerate(opts, 1):
+            self.out(f"  {i}. {label}" + (f"  ({hint})" if hint else ""))
+        answer = self.ask(f"Choose 1-{len(opts)} [{default + 1}]: ").strip()
+        if answer.isdigit() and 1 <= int(answer) <= len(opts):
+            return opts[int(answer) - 1][0]
+        return opts[default][0] if not answer else answer
+
+    def text(self, question: str) -> str:
+        return self.ask(question).strip()
+
+    def yes(self, question: str, default: bool = False) -> bool:
+        answer = self.ask(f"{question} [{'Y/n' if default else 'y/N'}] ").strip().lower()
+        return default if not answer else answer in ("y", "yes")
+
+    def key(self, title: str, current: str, exclude: str | None) -> str:
+        allowed = {k: v for k, v in KEY_SETTINGS.items() if v != exclude}
+        if self.arrows:
+            from .console_ui import capture_key
+            labels = ", ".join(sorted({KEY_LABELS[v] for v in allowed.values()}))
+            got = capture_key(f"{title}: press {labels}", allowed)
+            if got:
+                self.out(f"  {KEY_LABELS[got]}")
+                return got
+        options = [(v, KEY_LABELS[v]) for v in dict.fromkeys(allowed.values())]
+        return self.choose(title, options, next((i for i, (v, _) in enumerate(options) if v == current), 0))
+
+
+def language_code(answer: str) -> str:
+    """'German' or 'de' -> 'de'; empty -> '' (the model decides)."""
+    a = answer.strip().lower()
+    return LANGUAGES.get(a, a)
 
 
 def download_voice_model(model: str, dest: Path) -> None:
@@ -109,7 +156,7 @@ def download_voice_model(model: str, dest: Path) -> None:
     onnx_asr.load_model(model, str(dest))
 
 
-def run_setup(args, out=print, ask=input) -> int:
+def run_setup(args, out=print, ask=input, arrows: bool | None = None) -> int:
     path = Path(args.config) if getattr(args, "config", None) else default_path()
     existing = path.exists()
     cfg = load_config(path) if existing else Config()
@@ -126,14 +173,19 @@ def run_setup(args, out=print, ask=input) -> int:
 
     reconfigure = bool(getattr(args, "reconfigure", False))
     interactive = not args.yes and (not existing or reconfigure)
+    if arrows is None:
+        from .console_ui import interactive_console
+        arrows = interactive_console() and ask is input
+    q = Prompts(ask, out, arrows)
     if interactive:
-        out("\nGhostwriter setup. Press Enter to keep the suggested choice.")
+        out("\nGhostwriter setup")
     modes = getattr(args, "modes", None)
     if modes is None:
-        modes = (_choose(ask, out, "Which modes do you want?", [
-            ("both", "Silent and voice (mouth or speak)"), ("silent", "Silent only (mouth words)"),
-            ("voice", "Voice only (speak aloud)")]) if interactive else
-                 "both" if cfg.silent.enabled and cfg.voice.enabled else "silent" if cfg.silent.enabled else "voice")
+        current = "both" if cfg.silent.enabled and cfg.voice.enabled else "silent" if cfg.silent.enabled else "voice"
+        order = ["both", "silent", "voice"]
+        modes = q.choose("Choose the modes", [
+            ("both", "Silent and voice", "mouth or speak"), ("silent", "Silent only", "mouth words"),
+            ("voice", "Voice only", "speak aloud")], order.index(current)) if interactive else current
     silent_on, voice_on = modes in ("both", "silent"), modes in ("both", "voice")
 
     silent = None
@@ -145,39 +197,64 @@ def run_setup(args, out=print, ask=input) -> int:
         else:
             fit = choose_silent_model(free, cleanup)
             if interactive:
-                options = [("flare-llm-large", "FLARE-LLM Large: best accuracy, needs a large GPU"),
-                           ("flare-large", "FLARE Large: lighter, about 2 GB of GPU memory")]
-                silent = _choose(ask, out, f"Silent model (recommended for this GPU: {fit})", options,
-                                 default=0 if fit == "flare-llm-large" else 1)
+                options = [("flare-llm-large", "FLARE-LLM Large",
+                            "best accuracy · choose if you have a powerful PC (about 17 GB of GPU memory) · lang: en"),
+                           ("flare-large", "FLARE Large",
+                            "works on moderate PCs (about 2 GB of GPU memory) · lang: en")]
+                default = 0 if fit == "flare-llm-large" else 1
+                if existing and cfg.silent.model == "flare-large":
+                    default = 1
+                silent = q.choose("Choose the silent model", options, default)
             else:
                 silent = fit
             out(f"Silent model: {silent}")
 
     voice_model, language = cfg.voice.model, cfg.voice.language
     if voice_on:
-        default_voice = next((i for i, (m, _) in enumerate(VOICE_MODELS) if m == cfg.voice.model), 0)
-        voice_model = getattr(args, "voice_model", None) or (
-            _choose(ask, out, "Voice model (any onnx-asr model name also works)", VOICE_MODELS, default_voice)
-            if interactive else cfg.voice.model)
+        voice_model = getattr(args, "voice_model", None)
+        if voice_model is None and interactive:
+            default = next((i for i, m in enumerate(VOICE_MODELS) if m[0] == cfg.voice.model), 0)
+            voice_model = q.choose("Choose the voice model", VOICE_MODELS, default)
+            if voice_model == "other":
+                voice_model = q.text("Model name: ") or DEFAULT_VOICE_MODEL
+        voice_model = voice_model or cfg.voice.model
         language = getattr(args, "language", None)
         if language is None:
-            language = (ask("Language code for Whisper or Canary, e.g. en or de (Enter to skip): ").strip()
-                        if interactive and voice_model != DEFAULT_VOICE_MODEL else cfg.voice.language)
+            if interactive and any(k in voice_model for k in TAKES_LANGUAGE):
+                language = language_code(q.text("Language, as a code or a name (e.g. en or German; Enter for auto): "))
+            else:
+                language = cfg.voice.language if voice_model == cfg.voice.model else ""
         out(f"Voice model: {voice_model}" + (f", language {language}" if language else ""))
 
-    keys = [("right_ctrl", "Right Ctrl"), ("right_alt", "Right Alt (AltGr)"), ("left_alt", "Left Alt"),
-            ("right_shift", "Right Shift (do not hold for 8 s: Windows turns on Filter Keys)")]
     silent_key, voice_key = cfg.hotkeys.silent, cfg.hotkeys.voice
     if interactive:
-        index = {k: i for i, (k, _) in enumerate(keys)}
-        if silent_on:
-            silent_key = _choose(ask, out, "Key to hold for silent mode", keys, index[silent_key])
-        if voice_on:
-            choices = [k for k in keys if k[0] != silent_key]
-            voice_key = _choose(ask, out, "Key to hold for voice mode", choices,
-                                next((i for i, (k, _) in enumerate(choices) if k == voice_key), 0))
+        out(f"\nKeys: hold {KEY_LABELS[silent_key]} for silent mode, {KEY_LABELS[voice_key]} for voice mode.")
+        if q.yes("Change the keys?"):
+            if silent_on:
+                silent_key = q.key("Key to hold for silent mode", silent_key, None)
+            if voice_on:
+                voice_key = q.key("Key to hold for voice mode", voice_key, silent_key)
         if silent_key == voice_key:
-            voice_key = next(k for k, _ in keys if k != silent_key)
+            voice_key = next(k for k in KEY_LABELS if k != silent_key)
+
+    if not existing:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = default_config_text(silent or "flare-large", cleanup, silent_on, voice_on, voice_model, language)
+        text = text.replace('silent = "right_ctrl"', f'silent = "{silent_key}"', 1)
+        text = text.replace('voice = "right_alt"', f'voice = "{voice_key}"', 1)
+        path.write_text(text, encoding="utf-8")
+        out(f"\nWrote settings to {path}")
+    elif reconfigure:
+        import dataclasses
+        from .config import save_config
+        new = dataclasses.replace(
+            cfg,
+            hotkeys=dataclasses.replace(cfg.hotkeys, silent=silent_key, voice=voice_key),
+            silent=dataclasses.replace(cfg.silent, enabled=silent_on, model=silent or cfg.silent.model),
+            voice=dataclasses.replace(cfg.voice, enabled=voice_on, model=voice_model, language=language),
+            cleanup=dataclasses.replace(cfg.cleanup, enabled=cleanup))
+        save_config(new, path)
+        out(f"\nSaved settings to {path}. Restart Ghostwriter to use them.")
 
     manifest = load_manifest()
     models_dir = cfg.models_dir
@@ -192,10 +269,10 @@ def run_setup(args, out=print, ask=input) -> int:
     if silent_on:
         out(f"  MediaPipe face landmarker: 0.004 GB, {manifest['face']['licence']}")
     if voice_on:
-        out(f"  {voice_model}: through onnx-asr from its own repository (licence on its model card)")
+        out(f"  {voice_model}: from its own repository (licence on its model card)")
     out(f"  about {total:.1f} GB" + (" plus the voice model" if voice_on else ""))
-    if not args.yes and ask("Download now? [y/N] ").strip().lower() not in ("y", "yes"):
-        out("Nothing downloaded.")
+    if not args.yes and not Prompts(ask, out, False).yes("Download now?", default=True):
+        out("Settings saved; nothing downloaded. Run `ghostwriter setup` to download.")
         return 1
 
     try:
@@ -215,23 +292,5 @@ def run_setup(args, out=print, ask=input) -> int:
     if "qwen2.5-7b" in wanted:
         dest = next(r["dest"] for r in manifest["repo"] if r["name"] == "qwen2.5-7b")
         link_base_model(models_dir, models_dir / dest)
-    if not existing:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        text = default_config_text(silent or "flare-large", cleanup, silent_on, voice_on, voice_model, language)
-        text = text.replace('silent = "right_ctrl"', f'silent = "{silent_key}"', 1)
-        text = text.replace('voice = "right_alt"', f'voice = "{voice_key}"', 1)
-        path.write_text(text, encoding="utf-8")
-        out(f"\nWrote settings to {path}")
-    elif reconfigure:
-        import dataclasses
-        from .config import save_config
-        new = dataclasses.replace(
-            cfg,
-            hotkeys=dataclasses.replace(cfg.hotkeys, silent=silent_key, voice=voice_key),
-            silent=dataclasses.replace(cfg.silent, enabled=silent_on, model=silent or cfg.silent.model),
-            voice=dataclasses.replace(cfg.voice, enabled=voice_on, model=voice_model, language=language),
-            cleanup=dataclasses.replace(cfg.cleanup, enabled=cleanup))
-        save_config(new, path)
-        out(f"\nSaved settings to {path}. Restart Ghostwriter to use them.")
     out("Setup complete. Run `ghostwriter app`.")
     return 0

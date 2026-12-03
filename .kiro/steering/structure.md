@@ -16,6 +16,7 @@ ghostwriter/
 │   ├── cli.py              # subcommands: app, engine, setup, check, transcribe; exit codes
 │   ├── config.py           # Config, load_config, save_config, default config text
 │   ├── setup_cmd.py        # start screen, GPU report, model downloads
+│   ├── console_ui.py       # arrow-key menu and key capture for the setup screen
 │   ├── transcribe.py       # the transcribe subcommand: files through the live pipeline
 │   ├── models.toml         # every downloadable model: source and licence
 │   ├── vision/

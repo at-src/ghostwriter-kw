@@ -115,6 +115,8 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     - _Requirements: 10.8, 10.9, 10.10_
   - [x] 12.5 Fetch each repository's latest files instead of pinned revisions and checksums, so models can be updated in their repositories; add the setup key (Ctrl+Alt+G by default) that opens the start screen again
     - _Requirements: 1.8, 10.3, 10.4, 10.5, 10.10_
+  - [x] 12.6 Make the setup screen an arrow-key menu with a hint per choice, accept language names or codes with Enter for automatic, set keys by pressing them, and save the answers before downloading
+    - _Requirements: 10.8_
 ## Notes
 
 - Decisions during the run follow "Decisions during a run" in `.kiro/steering/orchestration.md`: small gaps are decided and recorded, and the run stops only at the checkpoints and for the cases listed there.
@@ -137,7 +139,7 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     { "id": 10, "tasks": ["9.2", "10.1"] },
     { "id": 11, "tasks": ["11"] },
     { "id": 12, "tasks": ["12.1", "12.2"] },
-    { "id": 13, "tasks": ["12.3", "12.4", "12.5"] }
+    { "id": 13, "tasks": ["12.3", "12.4", "12.5", "12.6"] }
   ]
 }
 ```
