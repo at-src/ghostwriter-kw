@@ -79,11 +79,11 @@ def link_base_model(models_dir: Path, base_dir: Path) -> None:
 
 
 VOICE_MODELS = [
-    ("nemo-parakeet-tdt-0.6b-v2", "Parakeet v2", "lang: en · fast and very accurate"),
-    ("nemo-parakeet-tdt-0.6b-v3", "Parakeet v3", "lang: 25 EU languages, detected automatically"),
-    ("nemo-canary-1b-v2", "Canary 1B v2", "lang: 25 EU languages"),
-    ("onnx-community/whisper-large-v3-turbo", "Whisper large-v3 turbo", "lang: about 100"),
-    ("whisper-base", "Whisper base", "lang: about 100 · small and fast"),
+    ("nemo-parakeet-tdt-0.6b-v2", "Parakeet v2", "lang: en · fast and accurate"),
+    ("nemo-parakeet-tdt-0.6b-v3", "Parakeet v3", "lang: en + 24 EU languages, detected automatically"),
+    ("nemo-canary-1b-v2", "Canary 1B v2", "lang: en + 24 EU languages"),
+    ("onnx-community/whisper-large-v3-turbo", "Whisper large-v3 turbo", "lang: en + about 100 more"),
+    ("whisper-base", "Whisper base", "lang: en + about 100 more · small and fast"),
     ("other", "Another model", "type its name"),
 ]
 LANGUAGE_LISTS = [
