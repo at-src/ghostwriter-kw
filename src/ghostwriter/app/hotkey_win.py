@@ -58,9 +58,11 @@ class HotkeyRouter:
 
 
 class HotkeyListener:
-    def __init__(self, router: HotkeyRouter) -> None:
+    def __init__(self, router: HotkeyRouter, setup_combo: str = "", on_setup=None) -> None:
         self.router = router
         self._listener = None
+        self.setup_combo, self.on_setup = setup_combo, on_setup
+        self._setup_listener = None
 
     @staticmethod
     def _tap_mask() -> None:
@@ -85,7 +87,16 @@ class HotkeyListener:
                                            win32_event_filter=event_filter)
         self._listener.daemon = True
         self._listener.start()
+        if self.setup_combo and self.on_setup:
+            try:
+                self._setup_listener = keyboard.GlobalHotKeys({self.setup_combo: self.on_setup})
+                self._setup_listener.daemon = True
+                self._setup_listener.start()
+            except ValueError:
+                pass   # an invalid key combination leaves only the tray item
 
     def stop(self) -> None:
         if self._listener is not None:
             self._listener.stop()
+        if self._setup_listener is not None:
+            self._setup_listener.stop()

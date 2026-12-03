@@ -103,8 +103,7 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
     holder["controller"] = controller
     ptt = PushToTalk(controller.on_start, controller.on_stop, controller.on_cancel, cfg.hotkeys.min_hold_seconds)
     controller.ptt = ptt
-    listener = HotkeyListener(HotkeyRouter(ptt, cfg.hotkeys.silent, cfg.hotkeys.voice,
-                                           on_idle_esc=controller.camera_off))
+
 
     state = {"proc": None}
 
@@ -119,7 +118,10 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
             else:
                 names = {"right_ctrl": "right Ctrl", "right_alt": "right Alt", "left_alt": "left Alt",
                          "right_shift": "right Shift"}
-                overlay.idle(f"Hold {names[cfg.hotkeys.silent]}: mouth  ·  {names[cfg.hotkeys.voice]}: speak  ·  Esc: discard / camera off")
+                hint = f"Hold {names[cfg.hotkeys.silent]}: mouth  ·  {names[cfg.hotkeys.voice]}: speak  ·  Esc: discard / camera off"
+                if cfg.hotkeys.setup:
+                    hint += "  ·  " + cfg.hotkeys.setup.replace("<", "").replace(">", "").title() + ": setup"
+                overlay.idle(hint)
         except EngineUnavailable as e:
             overlay.error(str(e))
 
@@ -150,6 +152,9 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
 
     tray = Tray(cfg, config_path, engine, quit_app, open_check, on_change, list_cameras(), list_microphones(),
                 on_setup=open_setup)
+    listener = HotkeyListener(HotkeyRouter(ptt, cfg.hotkeys.silent, cfg.hotkeys.voice,
+                                           on_idle_esc=controller.camera_off),
+                              setup_combo=cfg.hotkeys.setup, on_setup=open_setup)
     tray.start()
     listener.start()
     threading.Thread(target=start_engine, daemon=True).start()

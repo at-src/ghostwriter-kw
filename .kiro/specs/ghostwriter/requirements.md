@@ -26,7 +26,7 @@ Out of scope for version 1: calibration to the user's face (the user mouthing pr
   - **FLARE_Large**: the same encoder with FLARE's own small Transformer decoder.
 - **Speech_Recogniser**: The voice-mode recogniser: any model `onnx-asr` supports, NVIDIA Parakeet TDT 0.6B v2 by default.
 - **Cleaner**: The optional LLM pass that fixes small errors in a transcript.
-- **Model_Package**: A folder under the models directory holding one model's weights and a `manifest.json` that describes its files, checksums, licence and preprocessing parameters.
+- **Model_Package**: A folder under the models directory holding one model's weights and a `manifest.json` that describes its files, licence and preprocessing parameters.
 - **Overlay**: A small always-on-top window that shows the state of the current dictation and never takes focus.
 - **Target_Window**: The window that had focus when the hotkey was pressed.
 
@@ -45,7 +45,7 @@ Out of scope for version 1: calibration to the user's face (the user mouthing pr
 5. IF the user presses Esc while a Dictation is recording, THEN THE App SHALL discard the recording and type nothing.
 6. IF the user presses any non-modifier key other than Esc while holding a hotkey, THEN THE App SHALL treat the press as a keyboard shortcut, discard the recording and type nothing.
 7. IF a hotkey is held for less than 0.5 seconds, THEN THE App SHALL discard the recording and type nothing.
-8. THE App SHALL react only to the configured hotkeys and Esc, and SHALL NOT record or store any other keystrokes.
+8. THE App SHALL react only to the configured hotkeys, the setup key and Esc, and SHALL NOT record or store any other keystrokes.
 
 ### Requirement 2: Silent capture and preprocessing
 
@@ -151,14 +151,14 @@ Out of scope for version 1: calibration to the user's face (the user mouthing pr
 
 1. THE App SHALL provide a `ghostwriter setup` command that checks for a CUDA GPU, reports its name and memory, and states which Lip_Reader choices fit in that memory.
 2. WHEN the user runs setup, THE setup command SHALL list each model to download with its size and licence and SHALL ask for confirmation before downloading, unless `--yes` is given.
-3. THE setup command SHALL download only from the URLs listed in the committed model manifest and SHALL verify each file's SHA-256 checksum before using it.
-4. IF a checksum does not match, THEN THE setup command SHALL delete the file, report the mismatch and exit with an error.
+3. THE setup command SHALL download only from the sources listed in the committed model list, fetching each repository's latest files, so that a model updated in its repository is used by the next setup.
+4. IF a download fails, THEN THE setup command SHALL report which model failed and exit with an error, keeping what was already downloaded.
 5. WHEN a download is interrupted, THE setup command SHALL resume it on the next run.
 6. THE setup command SHALL write a default configuration file if none exists.
 7. WHEN setup writes a new configuration file and the user has not chosen a silent model with `--silent-model`, THE setup command SHALL set the silent model to FLARE_LLM_Large if the GPU's free memory covers it (plus the Cleaner when cleanup is on), and to FLARE_Large otherwise, and SHALL report the choice.
 8. WHEN setup runs without `--yes` and no configuration file exists, THE setup command SHALL show a start screen that asks which modes to set up (both, silent only or voice only), which silent model and which voice model to use, the language for voice models that take one, and the hotkey for each mode, and SHALL download only the models for the chosen modes.
 9. WHEN `ghostwriter app` starts and no configuration file exists, THE App SHALL run the start screen first and then start.
-10. WHEN the user chooses "Change models, modes and keys" in the tray menu, or runs `ghostwriter setup --reconfigure`, THE setup command SHALL ask the start screen questions again with the current settings as the defaults, download what the new choices need, and save the answers.
+10. WHEN the user chooses "Change models, modes and keys" in the tray menu, presses the setup key (Ctrl+Alt+G by default, configurable), or runs `ghostwriter setup --reconfigure`, THE setup command SHALL ask the start screen questions again with the current settings as the defaults, download what the new choices need, and save the answers.
 
 ### Requirement 11: Tray icon and settings
 

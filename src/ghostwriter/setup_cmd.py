@@ -1,13 +1,10 @@
-"""`ghostwriter setup`: report the GPU, download the chosen models with checks, write the settings file."""
+"""`ghostwriter setup`: report the GPU, ask what to set up, download the chosen models, write the settings file."""
 from __future__ import annotations
 
-import hashlib
 import json
 import tomllib
-from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
-from typing import Callable
 
 import httpx
 
@@ -21,26 +18,8 @@ class SetupError(RuntimeError):
     pass
 
 
-@dataclass
-class Download:
-    label: str
-    url: str
-    dest: Path
-    size: int
-    sha256: str
-    licence: str
-
-
 def load_manifest() -> dict:
     return tomllib.loads(resources.files("ghostwriter").joinpath("models.toml").read_text(encoding="utf-8"))
-
-
-def sha256_of(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def gpu_report() -> tuple[str | None, float]:
@@ -60,81 +39,37 @@ def choose_silent_model(free_gb: float, cleanup: bool) -> str:
     return "flare-llm-large" if free_gb >= need else "flare-large"
 
 
-def fetch(item: Download, client: httpx.Client, progress: Callable[[int], None] | None = None) -> None:
-    """Download to a .part file with HTTP range resume, check size and SHA-256, then move into place."""
-    if item.dest.exists() and item.dest.stat().st_size == item.size and sha256_of(item.dest) == item.sha256:
-        return
-    item.dest.parent.mkdir(parents=True, exist_ok=True)
-    part = item.dest.with_name(item.dest.name + ".part")
-    have = part.stat().st_size if part.exists() else 0
-    if have > item.size:
-        part.unlink()
-        have = 0
-    if have < item.size:
-        headers = {"Range": f"bytes={have}-"} if have else {}
-        with client.stream("GET", item.url, headers=headers, follow_redirects=True) as r:
-            if r.status_code == 200 and have:      # the server ignored the range: start again
-                have = 0
-                mode = "wb"
-            elif r.status_code in (200, 206):
-                mode = "ab" if have else "wb"
-            else:
-                raise SetupError(f"{item.label}: download failed with HTTP {r.status_code}")
-            with open(part, mode) as f:
-                for chunk in r.iter_bytes(1 << 20):
-                    f.write(chunk)
-                    if progress:
-                        progress(len(chunk))
-    size = part.stat().st_size
-    digest = sha256_of(part)
-    if size != item.size or digest != item.sha256:
-        part.unlink()
-        raise SetupError(f"{item.label}: checksum mismatch (got {size} bytes, sha256 {digest[:12]}…); "
-                         "the file was deleted, run setup again")
-    part.replace(item.dest)
-
-
-def flare_downloads(manifest: dict, models_dir: Path, packages: list[str]) -> list[Download]:
-    f = manifest["flare"]
-    base = f"https://huggingface.co/{f['repo']}/resolve/{f['revision']}/"
-    return [Download(e["path"], base + e["path"], models_dir / e["path"], e["size"], e["sha256"], f["licence"])
-            for e in f["file"] if e["path"].split("/")[0] in packages]
-
-
-def face_download(manifest: dict, models_dir: Path) -> Download:
-    f = manifest["face"]
-    return Download(f["path"], f["url"], models_dir / f["path"], f["size"], f["sha256"], f["licence"])
-
-
-def repo_downloads(repo: dict, models_dir: Path) -> list[Download]:
-    """Files of an official repository at the pinned revision, with Hugging Face's published SHA-256."""
+def repo_size(repo: str, include: list[str]) -> float | None:
+    """Size in GB of the repository files setup will fetch, or None when it cannot be looked up."""
     import fnmatch
 
-    from huggingface_hub import HfApi
-
-    out = []
-    for entry in HfApi().list_repo_tree(repo["repo"], revision=repo["revision"], recursive=True, expand=True):
-        path = getattr(entry, "path", "")
-        if not any(fnmatch.fnmatch(path, pat) for pat in repo["include"]) or not hasattr(entry, "size"):
-            continue
-        lfs = getattr(entry, "lfs", None)
-        sha = lfs.sha256 if lfs else None
-        if sha is None:   # small files are stored in git; Hugging Face publishes their size and blob id only
-            sha = ""
-        url = f"https://huggingface.co/{repo['repo']}/resolve/{repo['revision']}/{path}"
-        out.append(Download(f"{repo['name']}/{path}", url, models_dir / repo["dest"] / path, entry.size, sha,
-                            repo["licence"]))
-    return out
+    try:
+        from huggingface_hub import HfApi
+        entries = HfApi().list_repo_tree(repo, recursive=True)
+        return sum(getattr(e, "size", 0) or 0 for e in entries
+                   if any(fnmatch.fnmatch(getattr(e, "path", ""), p) for p in include)) / 1e9
+    except Exception:
+        return None
 
 
-def fetch_small(item: Download, client: httpx.Client) -> None:
-    """Small git-stored files have no published SHA-256; their size is checked instead."""
-    item.dest.parent.mkdir(parents=True, exist_ok=True)
-    r = client.get(item.url, follow_redirects=True)
-    if r.status_code != 200 or len(r.content) != item.size:
-        raise SetupError(f"{item.label}: download failed or has the wrong size")
-    item.dest.write_bytes(r.content)
+def fetch_repo(repo: str, include: list[str], local_dir: Path) -> None:
+    """Fetch the latest files of a Hugging Face repository. Interrupted downloads resume on the next run."""
+    from huggingface_hub import snapshot_download
+    snapshot_download(repo, allow_patterns=include, local_dir=str(local_dir))
 
+
+def fetch_url(url: str, dest: Path, client: httpx.Client) -> None:
+    if dest.exists() and dest.stat().st_size > 0:
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + ".part")
+    with client.stream("GET", url, follow_redirects=True) as r:
+        if r.status_code != 200:
+            raise SetupError(f"{dest.name}: download failed with HTTP {r.status_code}")
+        with open(part, "wb") as f:
+            for chunk in r.iter_bytes(1 << 20):
+                f.write(chunk)
+    part.replace(dest)
 
 def link_base_model(models_dir: Path, base_dir: Path) -> None:
     mpath = models_dir / "flare-llm-large" / "manifest.json"
@@ -152,13 +87,11 @@ VOICE_MODELS = [
 ]
 
 
-def plan(silent_model: str | None, cleanup: bool, voice_model: str | None = DEFAULT_VOICE_MODEL) -> tuple[list[str], list[str]]:
-    """(FLARE packages, pinned official repositories) to download. None turns a mode off."""
-    packages = [silent_model] if silent_model else []
-    repos = (["parakeet"] if voice_model == DEFAULT_VOICE_MODEL else []) + \
-            (["qwen2.5-7b"] if silent_model == "flare-llm-large" else []) + (["cleanup"] if cleanup else [])
-    return packages, repos
-
+def plan(silent_model: str | None, cleanup: bool) -> list[str]:
+    """Names of the [[repo]] entries in models.toml to fetch. The voice model is fetched by onnx-asr."""
+    return ((["flare-large"] if silent_model == "flare-large" else []) +
+            (["flare-llm-large", "qwen2.5-7b"] if silent_model == "flare-llm-large" else []) +
+            (["cleanup"] if cleanup else []))
 
 def _choose(ask, out, title: str, options: list[tuple[str, str]], default: int = 0) -> str:
     out(f"\n{title}")
@@ -171,7 +104,7 @@ def _choose(ask, out, title: str, options: list[tuple[str, str]], default: int =
 
 
 def download_voice_model(model: str, dest: Path) -> None:
-    """Models other than the pinned default are fetched by onnx-asr from their own repositories."""
+    """onnx-asr fetches the voice model from its own repository into dest."""
     import onnx_asr
     onnx_asr.load_model(model, str(dest))
 
@@ -248,48 +181,38 @@ def run_setup(args, out=print, ask=input) -> int:
 
     manifest = load_manifest()
     models_dir = cfg.models_dir
-    packages, repos = plan(silent, cleanup, voice_model if voice_on else None)
-    items = flare_downloads(manifest, models_dir, packages) + ([face_download(manifest, models_dir)] if silent_on else [])
-    repo_items = {r["name"]: repo_downloads(r, models_dir) for r in manifest["repo"] if r["name"] in repos}
-    extra_voice = voice_on and voice_model != DEFAULT_VOICE_MODEL
-    total = sum(i.size for i in items) + sum(i.size for group in repo_items.values() for i in group)
+    wanted = plan(silent, cleanup)
+    repos = [r for r in manifest["repo"] if r["name"] in wanted]
     out(f"\nDownloads into {models_dir}:")
-    if packages:
-        out(f"  {silent} (Ghostwriter model repository): {sum(i.size for i in items) / 1e9:.1f} GB, "
-            f"{manifest['flare']['licence']}")
-    for r in manifest["repo"]:
-        if r["name"] in repo_items:
-            out(f"  {r['repo']}: {sum(i.size for i in repo_items[r['name']]) / 1e9:.1f} GB, {r['licence']}")
-    if extra_voice:
-        out(f"  {voice_model}: from its own repository through onnx-asr (licence on its model card)")
-    out(f"  total {total / 1e9:.1f} GB" + (" plus the voice model" if extra_voice else ""))
+    total = 0.0
+    for r in repos:
+        gb = repo_size(r["repo"], r["include"])
+        total += gb or 0
+        out(f"  {r['repo']} ({r['label']}): {'?' if gb is None else f'{gb:.1f}'} GB, {r['licence']}")
+    if silent_on:
+        out(f"  MediaPipe face landmarker: 0.004 GB, {manifest['face']['licence']}")
+    if voice_on:
+        out(f"  {voice_model}: through onnx-asr from its own repository (licence on its model card)")
+    out(f"  about {total:.1f} GB" + (" plus the voice model" if voice_on else ""))
     if not args.yes and ask("Download now? [y/N] ").strip().lower() not in ("y", "yes"):
         out("Nothing downloaded.")
         return 1
 
-    with httpx.Client(timeout=httpx.Timeout(60.0, connect=15.0)) as client:
-        try:
-            for item in items:
-                out(f"  {item.label}")
-                fetch(item, client)
-            for name_, group in repo_items.items():
-                for item in group:
-                    out(f"  {item.label}")
-                    if item.sha256:
-                        fetch(item, client)
-                    else:
-                        fetch_small(item, client)
-            if extra_voice:
-                from .config import speech_dir
-                out(f"  {voice_model}")
-                download_voice_model(voice_model, speech_dir(models_dir, voice_model))
-        except (SetupError, httpx.HTTPError) as e:
-            out(f"Setup failed: {e}")
-            return 4
-        except Exception as e:
-            out(f"Setup failed: could not download {voice_model}: {e}")
-            return 4
-    if "qwen2.5-7b" in repo_items:
+    try:
+        for r in repos:
+            out(f"  {r['repo']} ({r['label']})")
+            fetch_repo(r["repo"], r["include"], models_dir / r["dest"])
+        if silent_on:
+            with httpx.Client(timeout=httpx.Timeout(60.0, connect=15.0)) as client:
+                fetch_url(manifest["face"]["url"], models_dir / manifest["face"]["path"], client)
+        if voice_on:
+            from .config import speech_dir
+            out(f"  {voice_model}")
+            download_voice_model(voice_model, speech_dir(models_dir, voice_model))
+    except Exception as e:
+        out(f"Setup failed: {e}. Run setup again to resume.")
+        return 4
+    if "qwen2.5-7b" in wanted:
         dest = next(r["dest"] for r in manifest["repo"] if r["name"] == "qwen2.5-7b")
         link_base_model(models_dir, models_dir / dest)
     if not existing:

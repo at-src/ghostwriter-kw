@@ -8,7 +8,7 @@
       "matcher": "src[\\\\/]ghostwriter[\\\\/]models\\.toml$",
       "action": {
         "type": "agent",
-        "prompt": "src/ghostwriter/models.toml was just saved. Run `.venv/Scripts/python -m pytest -q tests/unit/test_setup.py` (or `.venv/bin/python` outside Windows) and report the result. Check that every hosted file has a path, a positive size and a 64-character lowercase SHA-256, that every [[repo]] entry is pinned to a 40-character commit revision and names its licence, and that the README models table lists every model with its source and licence, updating only that table if it is out of step. Do not change models.toml itself unless a check fails and the fix is unambiguous."
+        "prompt": "src/ghostwriter/models.toml was just saved. Run `.venv/Scripts/python -m pytest -q tests/unit/test_setup.py` (or `.venv/bin/python` outside Windows) and report the result. Check that every [[repo]] entry has a name, label, repo, include patterns, dest and licence, and that the README models table lists every model with its source and licence, updating only that table if it is out of step. Do not change models.toml itself unless a check fails and the fix is unambiguous."
       },
       "enabled": true
     }

@@ -85,10 +85,10 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
 - [x] 8. Real models and setup
   - [x] 8.1 Implement `ParakeetRecogniser` and `QwenCleaner` in `engine/models.py`, and `FlareLipReader` over `ghostwriter.engine.flare.load`
     - _Requirements: 3.1, 3.2, 3.4, 4.2, 5.2_
-  - [x] 8.2 Write `models.toml` with every download, its licence, size, pinned revision and SHA-256, and implement `setup_cmd.py`: GPU report, download list and confirmation, resumable download with checksum check, default config with the silent model chosen from GPU memory
+  - [x] 8.2 Write `models.toml` with every model's source and licence, and implement `setup_cmd.py`: GPU report, download list and confirmation, download of each repository's latest files, default config with the silent model chosen from GPU memory
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7_
   - [x] 8.3 Write the setup tests and the GPU tests
-    - Setup against a local HTTP server: checksum match, mismatch deletes the file, resume after a cut. Default silent model with a faked free-memory value above and below the threshold. GPU tests (marker `gpu`): one fixture clip per mode through the real models
+    - The face model download against a local HTTP server, the download plan, and the default silent model with a faked free-memory value above and below the threshold. GPU tests (marker `gpu`): one fixture clip per mode through the real models
     - **Validates: Requirements 3.2, 4.2, 10.3, 10.4, 10.5, 10.7**
 
 - [x] 9. Command-line transcription
@@ -113,6 +113,8 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     - **Validates: Requirements 4.5, 4.6, 10.8**
   - [x] 12.4 Ask for the hotkeys on the start screen, run the start screen on the first `ghostwriter app`, and add `setup --reconfigure` with the tray item "Change models, modes and keys", tested with a reconfigure run
     - _Requirements: 10.8, 10.9, 10.10_
+  - [x] 12.5 Fetch each repository's latest files instead of pinned revisions and checksums, so models can be updated in their repositories; add the setup key (Ctrl+Alt+G by default) that opens the start screen again
+    - _Requirements: 1.8, 10.3, 10.4, 10.5, 10.10_
 ## Notes
 
 - Decisions during the run follow "Decisions during a run" in `.kiro/steering/orchestration.md`: small gaps are decided and recorded, and the run stops only at the checkpoints and for the cases listed there.
@@ -135,7 +137,7 @@ Build Ghostwriter's App and Engine around fake models first, so every part can b
     { "id": 10, "tasks": ["9.2", "10.1"] },
     { "id": 11, "tasks": ["11"] },
     { "id": 12, "tasks": ["12.1", "12.2"] },
-    { "id": 13, "tasks": ["12.3", "12.4"] }
+    { "id": 13, "tasks": ["12.3", "12.4", "12.5"] }
   ]
 }
 ```

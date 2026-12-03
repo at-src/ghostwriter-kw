@@ -15,9 +15,9 @@ ghostwriter/
 │   ├── __main__.py         # python -m ghostwriter
 │   ├── cli.py              # subcommands: app, engine, setup, check, transcribe; exit codes
 │   ├── config.py           # Config, load_config, save_config, default config text
-│   ├── setup_cmd.py        # GPU report, downloads with resume and SHA-256 checks
+│   ├── setup_cmd.py        # start screen, GPU report, model downloads
 │   ├── transcribe.py       # the transcribe subcommand: files through the live pipeline
-│   ├── models.toml         # every downloadable model: URL, revision, size, SHA-256, licence
+│   ├── models.toml         # every downloadable model: source and licence
 │   ├── vision/
 │   │   ├── face.py         # FaceTracker (MediaPipe Tasks FaceLandmarker)
 │   │   ├── anchors.py      # eye, nose and mouth anchors; interpolation of missing frames

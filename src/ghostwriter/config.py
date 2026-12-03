@@ -26,6 +26,7 @@ class ConfigError(Exception):
 class Hotkeys:
     silent: str = "right_ctrl"
     voice: str = "right_alt"
+    setup: str = "<ctrl>+<alt>+g"      # opens the setup screen again; empty turns it off
     min_hold_seconds: float = 0.5
 
 
@@ -107,7 +108,7 @@ class Config:
 
 
 def speech_dir(models_dir: Path, model: str) -> Path:
-    """Folder of a speech model: the pinned default keeps its own name, others live under asr/."""
+    """Folder of a speech model: the default keeps its own name, others live under asr/."""
     if model == DEFAULT_VOICE_MODEL:
         return Path(models_dir) / "parakeet-tdt-0.6b-v2"
     return Path(models_dir) / "asr" / model.replace("/", "--")
@@ -227,6 +228,7 @@ def default_config_text(silent_model: str = "flare-llm-large", cleanup: bool = T
 [hotkeys]
 silent = "right_ctrl"        # right_ctrl | right_alt | left_alt | right_shift
 voice = "right_alt"
+setup = "<ctrl>+<alt>+g"     # opens the setup screen again; "" turns it off
 min_hold_seconds = 0.5
 
 [silent]

@@ -31,7 +31,7 @@ All commands run through the project environment: `.venv/Scripts/ghostwriter …
 
 - **Model files are missing:** run `ghostwriter setup`.
 - **Not enough GPU memory:** choose FLARE Large in the tray menu, or turn cleanup off.
-- **Could not load:** delete the model's folder in the models directory and run setup again; the checksums will catch a damaged file.
+- **Could not load:** delete the model's folder in the models directory and run setup again to fetch it fresh.
 
 ## 4. Debug logging
 

@@ -1,6 +1,6 @@
 ---
 name: add-a-model
-description: Step-by-step procedure for adding or replacing a model in Ghostwriter (lip reader, speech recogniser or cleanup model): packaging it, listing it in models.toml with checksums, wiring it behind its role interface and testing it. Use when adding, upgrading or swapping a model.
+description: Step-by-step procedure for adding or replacing a model in Ghostwriter (lip reader, speech recogniser or cleanup model): packaging it, listing it in models.toml, wiring it behind its role interface and testing it. Use when adding, upgrading or swapping a model.
 ---
 
 # Adding a model
@@ -14,13 +14,11 @@ Note the model's licence and where its weights come from. Ghostwriter's reposito
 ## 2. Package the files
 
 - **Lip reader:** a folder with `manifest.json` (`name`, `decoder`, `licence`, `source`, `gpu_memory_gb`, `preprocess`) and `safetensors` weights. The `preprocess` block must give the crop parameters the model was trained on (`size`, `reference_canvas`, `smoothing_window`, `lip_reference`, `face_reference`, `face_canvas`); the app builds its crops from it.
-- **Speech recogniser or cleanup model:** use the official repository as it is, pinned to a commit.
+- **Speech recogniser:** any `onnx-asr` model works by name; nothing to package. **Cleanup model:** use the official repository as it is.
 
-## 3. List it in `src/ghostwriter/models.toml`
+## 3. List it in `src/ghostwriter/models.toml` (lip readers and cleanup models)
 
-- Hosted package: one `[[flare.file]]`-style entry per file with `path`, `size` and `sha256`, under a pinned `revision`.
-- Official repository: a `[[repo]]` entry with `repo`, `revision`, `licence`, `dest` and `include` patterns. Setup checks each file against the SHA-256 Hugging Face publishes.
-- Compute checksums with `sha256sum` (or `Get-FileHash -Algorithm SHA256`) on the exact files uploaded.
+- Each model is a `[[repo]]` entry with `name`, `label`, `repo`, `include` patterns, `dest` and `licence`. Setup fetches the repository's latest files, so updating the model there needs no change in Ghostwriter.
 
 ## 4. Wire it in
 

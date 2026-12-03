@@ -325,35 +325,22 @@ def insert_text(text: str, target_hwnd: int, clipboard: Clipboard, foreground: C
 
 ### Component 12: Setup (`src/ghostwriter/setup_cmd.py`, `src/ghostwriter/models.toml`)
 
-- `models.toml` is committed. It lists every downloadable item with its name, licence, source, size and SHA-256. Hugging Face repositories are pinned to a commit revision. The sources are fixed:
+- `models.toml` is committed. It lists every model setup downloads, with its source and licence, and no versions or checksums: setup fetches each repository's latest files, so updating a model in its repository needs no change here.
 
-| Item | Source | Revision | Licence |
-|---|---|---|---|
-| FLARE Large, FLARE-LLM Large | `krane5555/ghostwriter-flare` (the Ghostwriter model repository) | `8cb212d9a0ba64fba1c721107b99cc17d2fcf05f` | CC BY-NC 4.0 |
-| Qwen2.5-7B (FLARE-LLM base) | `Qwen/Qwen2.5-7B` (official) | `d149729398750b98c0af14eb82c78cfe92750796` | Apache 2.0 |
-| Qwen3-4B-Instruct-2507 (cleanup) | `Qwen/Qwen3-4B-Instruct-2507` (official) | `cdbee75f17c01a7cc42f958dc650907174af0554` | Apache 2.0 |
-| Parakeet TDT 0.6B v2 (ONNX), the default voice model | `istupakov/parakeet-tdt-0.6b-v2-onnx` | `0bbb45a3365852604aef28b538a8f066f4ccaa85` | CC BY 4.0 |
-| Any other voice model | its own repository, fetched by `onnx-asr` during setup | the repository's current files | the model's own |
-| `face_landmarker.task` | `https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task` | fixed URL | Apache 2.0 |
-
-- Files in the Ghostwriter model repository, at that revision:
-
-| Path | Size (bytes) | SHA-256 |
+| Item | Source | Licence |
 |---|---|---|
-| `flare-large/manifest.json` | 842 | `3aae898292652f5f9962bbd28173d8998db76264a6c979000c237852831298b5` |
-| `flare-large/encoder.safetensors` | 686293816 | `d21732f1f63a4cd118e3de31b2e6b42563e75cb92f3ec6e5a26711e68b190728` |
-| `flare-large/decoder.safetensors` | 114976376 | `4210821511027777e797fc2123da04b68d7df90975fa4fcd80fe753c8c83ab49` |
-| `flare-llm-large/manifest.json` | 880 | `eba9bff9af566b38fb48c30e6fcdbd12657dc8c1c6835a8caaa6160fa82d6cf5` |
-| `flare-llm-large/encoder.safetensors` | 686293816 | `d21732f1f63a4cd118e3de31b2e6b42563e75cb92f3ec6e5a26711e68b190728` |
-| `flare-llm-large/adapter.safetensors` | 103630512 | `264481ee9682ac4d437ae23be1828a59a52df8069076dc22fb5442ecc86abaf4` |
+| FLARE Large, FLARE-LLM Large | `krane5555/ghostwriter-flare` (the Ghostwriter model repository), folders `flare-large/` and `flare-llm-large/` | CC BY-NC 4.0 |
+| Qwen2.5-7B (FLARE-LLM base) | `Qwen/Qwen2.5-7B` (official) | Apache 2.0 |
+| Qwen3-4B-Instruct-2507 (cleanup) | `Qwen/Qwen3-4B-Instruct-2507` (official) | Apache 2.0 |
+| Voice model (any `onnx-asr` model, Parakeet TDT 0.6B v2 by default) | the model's own repository, fetched by `onnx-asr` | the model's own |
+| `face_landmarker.task` | `https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task` | Apache 2.0 |
 
-- `face_landmarker.task` is 3758596 bytes with SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`.
-- For the official Qwen and Parakeet repositories, `models.toml` lists the repository and revision, and setup checks each downloaded file against the SHA-256 that Hugging Face publishes for that file at that revision.
-- The two FLARE packages share the same encoder file. Setup downloads it once and copies it into the second package when both are chosen.
+- Hugging Face repositories are fetched with `huggingface_hub.snapshot_download(repo, allow_patterns=…, local_dir=…)`, which skips files already present and resumes interrupted downloads. Voice models are fetched with `onnx_asr.load_model(name, path)` into their folder. The face model is a plain HTTPS download.
+
 - `ghostwriter setup [--modes both|silent|voice] [--silent-model ...] [--voice-model NAME] [--language CODE] [--no-cleanup] [--yes]`. Without `--yes` and without an existing settings file, setup first shows a start screen: which modes, which silent model (the one that fits the GPU is preselected), which voice model (a short list of `onnx-asr` models; any other name is accepted) and, for models that take one, the language, then the key to hold for each mode (Requirement 10.8). `ghostwriter app` runs this start screen itself when no settings file exists (Requirement 10.9). `--reconfigure` asks the same questions again with the current settings as defaults and saves the answers over the existing file; the tray item "Change models, modes and keys" opens it in a new console window, and the new hotkeys and models apply after a restart (Requirement 10.10). It then does the following in order:
   1. Reports the GPU through `torch.cuda` and which silent models fit, comparing free memory with `gpu_memory_gb` plus the cleaner's need.
   2. Prints the download list with sizes and licences, then asks for confirmation.
-  3. Downloads each item to a `.part` file with HTTP range resume, checks its SHA-256, and moves it into place (Requirement 10.3–10.5). Hugging Face items are fetched with `huggingface_hub.hf_hub_download` at the pinned revision and checked the same way. After Qwen2.5-7B is in place, setup writes its local folder into the installed `flare-llm-large/manifest.json` as `base_model_path`.
+  3. Lists each download with its size (looked up from the repository) and licence, asks before downloading, then fetches the repositories, the face model and the voice model (Requirements 10.2-10.5). After Qwen2.5-7B is in place, setup writes its local folder into the installed `flare-llm-large/manifest.json` as `base_model_path`.
   4. Writes the default config if none exists. Unless `--silent-model` is given, the silent model in the new config is `flare-llm-large` when free GPU memory is at least its `gpu_memory_gb` plus 8 GB for the cleaner (when cleanup is on), and `flare-large` otherwise. Setup prints which model it chose and why (Requirement 10.7). An existing config is never changed.
 
 ### Component 13: CLI (`src/ghostwriter/cli.py`)
@@ -438,11 +425,11 @@ For any valid `Config`, `load_config` of the file written by `save_config` retur
 | Model files missing | `/health` state is `error` naming the missing package and the command `ghostwriter setup`. |
 | Invalid config | `app`, `engine` and `transcribe` exit with code 2 and name the key and the reason. |
 | Camera cannot be opened | Overlay shows "Camera unavailable". Voice mode keeps working. |
-| Checksum mismatch in setup | The file is deleted, the mismatch is reported, and setup exits non-zero. |
+| A download fails in setup | The failing model is named, what was downloaded is kept, and setup exits non-zero; running it again resumes. |
 
 ## Testing Strategy
 
-- **Unit tests** (`tests/unit/`) cover each module with fakes: the state machine, resampling, interpolation, crops on synthetic frames, checks, wire format, cleanup parsing and guard, config, paste with a fake clipboard, the engine endpoints through FastAPI's `TestClient` with fake models, the setup checksum and resume logic with a local HTTP server, and the CLI with a fake Engine.
+- **Unit tests** (`tests/unit/`) cover each module with fakes: the state machine, resampling, interpolation, crops on synthetic frames, checks, wire format, cleanup parsing and guard, config, paste with a fake clipboard, the engine endpoints through FastAPI's `TestClient` with fake models, the setup start screen, download plan and face model download with a local HTTP server, and the CLI with a fake Engine.
 - **Property tests** (`tests/properties/`) cover Properties 1–8, each named and tagged with its property number.
 - **GPU tests** (marker `gpu`) load the real models and run one fixture clip per mode. They are skipped when no CUDA GPU or no model files are present.
 - **Manual end-to-end check** before release: run `ghostwriter setup`, `ghostwriter check` and `ghostwriter app`, dictate one silent and one voice sentence into Notepad, and confirm both modes, the clipboard restore and the cancel paths.

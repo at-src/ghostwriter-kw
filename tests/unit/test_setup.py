@@ -1,4 +1,3 @@
-import hashlib
 import http.server
 import threading
 
@@ -6,27 +5,18 @@ import httpx
 import pytest
 
 from ghostwriter import setup_cmd
-from ghostwriter.setup_cmd import Download, SetupError, choose_silent_model, fetch, load_manifest, plan
+from ghostwriter.config import load_config
+from ghostwriter.setup_cmd import choose_silent_model, fetch_url, load_manifest, plan
 
 DATA = bytes(range(256)) * 400
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    cut_after = None
-
     def do_GET(self):
-        start = 0
-        rng = self.headers.get("Range")
-        if rng:
-            start = int(rng.split("=")[1].split("-")[0])
-        body = DATA[start:]
-        self.send_response(206 if rng else 200)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(DATA)))
         self.end_headers()
-        if Handler.cut_after and not rng:
-            self.wfile.write(body[:Handler.cut_after])
-            return
-        self.wfile.write(body)
+        self.wfile.write(DATA)
 
     def log_message(self, *a):
         pass
@@ -39,39 +29,17 @@ def server():
     t.start()
     yield f"http://127.0.0.1:{httpd.server_address[1]}/file"
     httpd.shutdown()
-    Handler.cut_after = None
 
 
-def item(url, tmp_path, sha=None):
-    return Download("file", url, tmp_path / "m" / "file.bin", len(DATA), sha or hashlib.sha256(DATA).hexdigest(), "MIT")
-
-
-def test_download_and_checksum(server, tmp_path):
+def test_fetch_url_writes_the_file_once(server, tmp_path):
     """Validates Requirement 10.3."""
+    dest = tmp_path / "m" / "face_landmarker.task"
     with httpx.Client() as c:
-        fetch(item(server, tmp_path), c)
-    assert (tmp_path / "m" / "file.bin").read_bytes() == DATA
-
-
-def test_mismatch_deletes_the_file(server, tmp_path):
-    """Validates Requirement 10.4."""
-    with httpx.Client() as c, pytest.raises(SetupError, match="checksum"):
-        fetch(item(server, tmp_path, sha="0" * 64), c)
-    assert not list((tmp_path / "m").iterdir())
-
-
-def test_resume_after_a_cut(server, tmp_path):
-    """Validates Requirement 10.5."""
-    Handler.cut_after = 5000
-    it = item(server, tmp_path)
-    with httpx.Client() as c:
-        with pytest.raises((SetupError, httpx.HTTPError)):
-            fetch(it, c)
-        part = it.dest.with_name("file.bin.part")
-        part.write_bytes(DATA[:5000])          # what the cut left behind
-        Handler.cut_after = None
-        fetch(it, c)
-    assert it.dest.read_bytes() == DATA and not part.exists()
+        fetch_url(server, dest, c)
+        assert dest.read_bytes() == DATA
+        dest.write_bytes(b"kept")
+        fetch_url(server, dest, c)          # an existing file is not fetched again
+    assert dest.read_bytes() == b"kept" and not list(dest.parent.glob("*.part"))
 
 
 @pytest.mark.parametrize("free, cleanup, expected", [
@@ -83,56 +51,54 @@ def test_default_silent_model(free, cleanup, expected):
     assert choose_silent_model(free, cleanup) == expected
 
 
-def test_manifest_lists_fixed_sources():
-    """Validates Requirement 10.3: every download comes from the committed list."""
+def test_manifest_and_plan():
+    """Validates Requirements 10.3 and 10.8: sources are listed, and only the chosen modes are fetched."""
     m = load_manifest()
-    assert m["flare"]["repo"] == "krane5555/ghostwriter-flare"
-    assert all(len(f["sha256"]) == 64 for f in m["flare"]["file"])
-    assert {r["name"] for r in m["repo"]} == {"qwen2.5-7b", "cleanup", "parakeet"}
-    assert plan("flare-large", False) == (["flare-large"], ["parakeet"])
-    assert plan("flare-llm-large", True)[1] == ["parakeet", "qwen2.5-7b", "cleanup"]
+    names = {r["name"]: r for r in m["repo"]}
+    assert names["flare-large"]["repo"] == names["flare-llm-large"]["repo"] == "krane5555/ghostwriter-flare"
+    assert all("revision" not in r and "sha256" not in r for r in m["repo"])
+    assert plan("flare-large", False) == ["flare-large"]
+    assert plan("flare-llm-large", True) == ["flare-llm-large", "qwen2.5-7b", "cleanup"]
+    assert plan(None, False) == []
+
+
+def fake_downloads(monkeypatch, fetched):
+    monkeypatch.setattr(setup_cmd, "repo_size", lambda repo, include: 1.0)
+    monkeypatch.setattr(setup_cmd, "fetch_repo", lambda repo, include, d: fetched.append(("repo", include[0])))
+    monkeypatch.setattr(setup_cmd, "fetch_url", lambda url, d, c: fetched.append(("url", d.name)))
+    monkeypatch.setattr(setup_cmd, "download_voice_model", lambda m, d: fetched.append(("voice", m)))
 
 
 def test_setup_writes_config_with_the_chosen_model(tmp_path, monkeypatch):
-    """Validates Requirements 10.1, 10.2, 10.6 and 10.7 without downloading."""
+    """Validates Requirements 10.1, 10.2, 10.6 and 10.7."""
     monkeypatch.setattr(setup_cmd, "gpu_report", lambda: ("Test GPU", 12.0))
-    monkeypatch.setattr(setup_cmd, "repo_downloads", lambda r, d: [])
-    monkeypatch.setattr(setup_cmd, "fetch", lambda item, client: None)
+    fetched = []
+    fake_downloads(monkeypatch, fetched)
     cfg = tmp_path / "config.toml"
     args = type("A", (), {"config": cfg, "silent_model": None, "no_cleanup": False, "yes": True})()
     lines = []
     assert setup_cmd.run_setup(args, out=lines.append) == 0
     assert 'model = "flare-large"' in cfg.read_text()
     assert any("does not fit" in line for line in lines)
+    assert ("repo", "flare-large/*") in fetched and ("voice", "nemo-parakeet-tdt-0.6b-v2") in fetched
     args.yes = False
     assert setup_cmd.run_setup(args, out=lines.append, ask=lambda q: "n") == 1
 
 
-def test_modes_and_voice_models_in_the_plan():
-    """Validates Requirements 10.8 and 4.5."""
-    assert plan(None, False, "nemo-parakeet-tdt-0.6b-v2") == ([], ["parakeet"])
-    assert plan("flare-large", False, None) == (["flare-large"], [])
-    assert plan(None, False, "nemo-canary-1b-v2") == ([], [])        # fetched by onnx-asr instead
-
-
-def test_start_screen_choices(tmp_path, monkeypatch):
-    """Validates Requirement 10.8: the user picks the modes, the voice model and the language."""
+def test_start_screen_and_reconfigure(tmp_path, monkeypatch):
+    """Validates Requirements 10.8 and 10.10: modes, models, language and keys are asked and saved."""
     monkeypatch.setattr(setup_cmd, "gpu_report", lambda: (None, 0.0))
-    monkeypatch.setattr(setup_cmd, "repo_downloads", lambda r, d: [])
-    monkeypatch.setattr(setup_cmd, "fetch", lambda item, client: None)
     fetched = []
-    monkeypatch.setattr(setup_cmd, "download_voice_model", lambda m, d: fetched.append((m, d.name)))
+    fake_downloads(monkeypatch, fetched)
     answers = iter(["3", "3", "de", "2", "y"])     # voice only, Canary, German, left Alt, download
     cfg = tmp_path / "config.toml"
     args = type("A", (), {"config": cfg, "silent_model": None, "no_cleanup": True, "yes": False})()
     assert setup_cmd.run_setup(args, out=lambda s: None, ask=lambda q: next(answers)) == 0
-    from ghostwriter.config import load_config
     c = load_config(cfg)
     assert (c.silent.enabled, c.voice.enabled, c.voice.model, c.voice.language) == (False, True, "nemo-canary-1b-v2", "de")
-    assert fetched == [("nemo-canary-1b-v2", "nemo-canary-1b-v2")]
     assert c.hotkeys.voice == "left_alt"
-    # Reconfigure later: same questions, answers saved over the existing file.
-    answers = iter(["1", "2", "", "", "", "3", "y"])  # both, FLARE Large, keep Canary, no language, keep silent key, right Shift
+    assert fetched == [("voice", "nemo-canary-1b-v2")]          # voice only: no lip-reading downloads
+    answers = iter(["1", "2", "", "", "", "3", "y"])  # both, FLARE Large, keep Canary, no language, keep key, right Shift
     args2 = type("A", (), {"config": cfg, "silent_model": None, "no_cleanup": True, "yes": False, "reconfigure": True})()
     assert setup_cmd.run_setup(args2, out=lambda s: None, ask=lambda q: next(answers)) == 0
     c = load_config(cfg)
