@@ -127,6 +127,13 @@ def foreground_window() -> int:
     return int(ctypes.WinDLL("user32").GetForegroundWindow() or 0)
 
 
+def window_class(hwnd: int) -> str:
+    import ctypes
+    buf = ctypes.create_unicode_buffer(256)
+    ctypes.WinDLL("user32").GetClassNameW(hwnd, buf, 256)
+    return buf.value
+
+
 def send_ctrl_v() -> None:
     from pynput.keyboard import Controller, Key, KeyCode
     v = KeyCode.from_vk(0x56)   # the V key itself, so it works on any keyboard layout

@@ -92,6 +92,8 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
     clipboard = Win32Clipboard()
 
     def insert(text: str, target: int):
+        from .paste_win import window_class
+        log.info("target window class: %s", window_class(target))
         return insert_text(text, target, clipboard, foreground_window, send_ctrl_v)
 
     holder: dict = {}
@@ -116,7 +118,7 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
             else:
                 names = {"right_ctrl": "right Ctrl", "right_alt": "right Alt", "left_alt": "left Alt",
                          "right_shift": "right Shift"}
-                overlay.idle(f"Hold {names[cfg.hotkeys.silent]}: mouth  ·  {names[cfg.hotkeys.voice]}: speak  ·  Esc: cancel")
+                overlay.idle(f"Hold {names[cfg.hotkeys.silent]}: mouth  ·  {names[cfg.hotkeys.voice]}: speak  ·  Esc: exit")
         except EngineUnavailable as e:
             overlay.error(str(e))
 

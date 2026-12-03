@@ -101,10 +101,7 @@ class DictationController:
         log.info("%s dictation cancelled: %s", mode.value, reason)
         data = self._collect(mode)
         del data
-        if reason == "esc":
-            self.overlay.message(MESSAGES["cancelled"])
-        else:
-            self.overlay.hide()
+        self.overlay.hide()
 
     def on_stop(self, mode: Mode) -> None:
         data = self._collect(mode)
@@ -151,6 +148,7 @@ class DictationController:
         if self.cfg.output.append_space:
             text += " "
         outcome = self.insert(text, self._target)
+        log.info("insert: %s into window %s (now %s)", outcome.value, self._target, self.foreground())
         if outcome is InsertOutcome.COPIED:
             self.overlay.message(MESSAGES["copied"])
         else:

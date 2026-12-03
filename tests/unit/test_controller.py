@@ -118,7 +118,7 @@ def test_engine_not_ready_and_cancel():
     c2, inserted2, overlay2 = make()
     c2.on_start(Mode.VOICE)
     c2.on_cancel(Mode.VOICE, "esc")
-    assert inserted2 == [] and overlay2.events[-1] == ("message", MESSAGES["cancelled"])
+    assert inserted2 == [] and overlay2.events[-1] == ("hide",)
 
 
 def test_limit_stops_through_push_to_talk():
