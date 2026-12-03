@@ -49,6 +49,10 @@ def test_router_maps_keys_and_ignores_modifiers():
     r.press(key("ctrl_r"))
     r.press(key("esc"))
     assert events[-1] == ("cancel", Mode.SILENT, "esc")
+    idle = []
+    r.on_idle_esc = lambda: idle.append(1)
+    r.press(key("esc"))                 # nothing recording: Esc turns the camera off
+    assert idle == [1]
 
 
 def test_short_hold_and_failed_start():

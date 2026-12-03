@@ -103,7 +103,8 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
     holder["controller"] = controller
     ptt = PushToTalk(controller.on_start, controller.on_stop, controller.on_cancel, cfg.hotkeys.min_hold_seconds)
     controller.ptt = ptt
-    listener = HotkeyListener(HotkeyRouter(ptt, cfg.hotkeys.silent, cfg.hotkeys.voice))
+    listener = HotkeyListener(HotkeyRouter(ptt, cfg.hotkeys.silent, cfg.hotkeys.voice,
+                                           on_idle_esc=controller.camera_off))
 
     state = {"proc": None}
 
@@ -118,7 +119,7 @@ def run_app(cfg: Config, config_path: Path | None = None) -> int:
             else:
                 names = {"right_ctrl": "right Ctrl", "right_alt": "right Alt", "left_alt": "left Alt",
                          "right_shift": "right Shift"}
-                overlay.idle(f"Hold {names[cfg.hotkeys.silent]}: mouth  ·  {names[cfg.hotkeys.voice]}: speak  ·  Esc: exit")
+                overlay.idle(f"Hold {names[cfg.hotkeys.silent]}: mouth  ·  {names[cfg.hotkeys.voice]}: speak  ·  Esc: camera off")
         except EngineUnavailable as e:
             overlay.error(str(e))
 

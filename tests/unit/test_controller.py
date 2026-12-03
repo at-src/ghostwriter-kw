@@ -52,6 +52,9 @@ class FakeCamera:
     def latest_preview(self):
         return None
 
+    def close(self):
+        self.closed = True
+
 
 class FakeMic:
     def __init__(self, loud=True):
@@ -119,6 +122,7 @@ def test_engine_not_ready_and_cancel():
     c2.on_start(Mode.VOICE)
     c2.on_cancel(Mode.VOICE, "esc")
     assert inserted2 == [] and overlay2.events[-1] == ("hide",)
+    assert c2.camera.closed
 
 
 def test_limit_stops_through_push_to_talk():

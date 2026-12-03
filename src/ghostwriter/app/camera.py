@@ -166,8 +166,14 @@ class Camera:
         with self._lock:
             return getattr(self, "_last_frame", None)
 
+    def is_open(self) -> bool:
+        return self._cap is not None
+
     def close(self) -> None:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=2)
+            self._thread = None
+        with self._lock:
+            self._recording = None
         self._release()

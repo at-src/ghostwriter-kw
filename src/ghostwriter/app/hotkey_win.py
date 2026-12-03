@@ -29,8 +29,9 @@ def key_name(key) -> str | None:
 class HotkeyRouter:
     """Maps key events to the push-to-talk state machine. Independent of pynput for testing."""
 
-    def __init__(self, ptt: PushToTalk, silent_key: str, voice_key: str, tap_mask=None) -> None:
+    def __init__(self, ptt: PushToTalk, silent_key: str, voice_key: str, tap_mask=None, on_idle_esc=None) -> None:
         self.ptt = ptt
+        self.on_idle_esc = on_idle_esc    # Esc with no recording running: turn the camera off
         self.keys = {name: Mode.SILENT for name in KEY_NAMES[silent_key]}
         self.keys.update({name: Mode.VOICE for name in KEY_NAMES[voice_key]})
         self.tap_mask = tap_mask
@@ -42,7 +43,11 @@ class HotkeyRouter:
                 self.tap_mask()
             self.ptt.key_down(self.keys[name])
         elif name == "esc":
-            self.ptt.other_key(is_esc=True)
+            if self.ptt.active is None:
+                if self.on_idle_esc:
+                    self.on_idle_esc()
+            else:
+                self.ptt.other_key(is_esc=True)
         elif name not in MODIFIER_NAMES:
             self.ptt.other_key(is_esc=False)
 

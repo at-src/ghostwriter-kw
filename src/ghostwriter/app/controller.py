@@ -31,6 +31,7 @@ MESSAGES = {
     "camera": "Camera unavailable",
     "cancelled": "Cancelled",
     "dark": "Too dark",
+    "camera_off": "Camera off",
 }
 
 
@@ -101,7 +102,19 @@ class DictationController:
         log.info("%s dictation cancelled: %s", mode.value, reason)
         data = self._collect(mode)
         del data
-        self.overlay.hide()
+        if reason == "esc":
+            self.camera_off()
+        else:
+            self.overlay.hide()
+
+    def camera_off(self) -> None:
+        """Esc: discard any recording and turn the camera off now instead of after the idle time."""
+        was_on = getattr(self.camera, "is_open", lambda: False)()
+        self.camera.close()
+        if was_on:
+            self.overlay.message(MESSAGES["camera_off"])
+        else:
+            self.overlay.hide()
 
     def on_stop(self, mode: Mode) -> None:
         data = self._collect(mode)
