@@ -69,7 +69,7 @@ The app sends the engine small crop arrays, never video. Each model sits behind 
 
 ```powershell
 git clone https://github.com/at-src/ghostwriter-kw
-cd ghostwriter
+cd ghostwriter-kw
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cu128
 .venv\Scripts\python -m pip install -e ".[engine]"
