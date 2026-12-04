@@ -11,10 +11,19 @@ It has two modes, each on its own key:
 
 A local language model can fix small errors before the text is typed. Video, audio and text never leave your computer, and no extra hardware is needed: a webcam and a microphone are enough.
 
-| | |
-|---|---|
-| ![Silent dictation: the Ghostwriter pill shows the mouth while recording](docs/images/silent-dictation.png) | ![The dictated sentence typed into another app](docs/images/text-at-cursor.png) |
-| Silent mode while recording: the pill shows the mouth it reads. | The text lands at the cursor in the app that had focus. |
+## Who it's for
+
+Voice dictation saves time, but only where you can talk out loud. Ghostwriter works where you can't:
+
+- **Shared quiet places:** libraries, open offices, classrooms, trains and hospital wards.
+- **At home at night:** next to a sleeping partner or a baby.
+- **Loud places:** a busy cafe or a street, where noise ruins speech recognition but your lips read the same.
+- **When your voice is gone:** after voice strain, a sore throat or laryngitis, you can still dictate by mouthing.
+- **Private notes:** dictate without anyone around you hearing what you write.
+- **Everyone else:** voice mode is a fast, local dictation app for the times you can speak.
+
+<p align="center"><img src="docs/images/text-at-cursor.png" alt="Text dictated with Ghostwriter in Notepad, with the pill showing the controls" width="560"></p>
+<p align="center"><em>The text lands at the cursor in the app that had focus. Hover over the pill to see the controls.</em></p>
 
 ## How it works
 
